@@ -433,16 +433,6 @@ export function SalonCalendarDashboard({
             اليوم • {todayFormattedHeader}
           </p>
         </div>
-
-        <div className="hidden items-center gap-2 lg:flex">
-          <Link
-            to="/appointments/new"
-            className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-[8px] bg-[var(--primary-hover)] px-4 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-[var(--bronze)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2"
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            <span>موعد جديد</span>
-          </Link>
-        </div>
       </header>
 
       {/* Compact Statistics Strip (§7) */}

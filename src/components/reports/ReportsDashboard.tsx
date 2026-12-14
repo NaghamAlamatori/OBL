@@ -121,14 +121,14 @@ export function ReportsDashboard({
           <>
             <a
               href={`/api/reports/export?${exportParams}&format=csv`}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-champagne bg-white px-4 py-2 text-xs font-semibold text-espresso transition-colors hover:bg-ivory-soft sm:text-sm"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-[8px] border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-2 text-xs font-medium text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--surface-secondary)] sm:text-sm"
             >
-              <Download className="size-4 text-gold" />
+              <Download className="size-4 text-[var(--primary)]" />
               <span>تصدير CSV</span>
             </a>
             <a
               href={`/api/reports/export?${exportParams}&format=excel`}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-bronze px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-bronze-hover sm:text-sm"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-[8px] bg-[var(--primary-hover)] px-4 py-2 text-xs font-medium text-white transition-colors duration-150 hover:bg-[var(--bronze)] sm:text-sm"
             >
               <FileSpreadsheet className="size-4" />
               <span>تصدير Excel</span>
@@ -181,26 +181,34 @@ export function ReportsDashboard({
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <div className="space-y-1.5">
               <Label htmlFor="report-from">من تاريخ</Label>
-              <Input
-                id="report-from"
-                type="date"
-                value={fromDate}
-                onChange={(e) =>
-                  handleCustomDatesChange(e.target.value, toDate)
-                }
-              />
+              <div className="relative flex min-h-[42px] w-full items-center rounded-[8px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 py-2 text-sm tabular-nums text-[var(--text-primary)] focus-within:border-[var(--primary)] focus-within:ring-2 focus-within:ring-[var(--primary)]/25">
+                <span className="bidi-ltr">{toArabicDigits(fromDate)}</span>
+                <input
+                  id="report-from"
+                  type="date"
+                  value={fromDate}
+                  onChange={(e) =>
+                    handleCustomDatesChange(e.target.value, toDate)
+                  }
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                />
+              </div>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="report-to">إلى تاريخ</Label>
-              <Input
-                id="report-to"
-                type="date"
-                min={fromDate}
-                value={toDate}
-                onChange={(e) =>
-                  handleCustomDatesChange(fromDate, e.target.value)
-                }
-              />
+              <div className="relative flex min-h-[42px] w-full items-center rounded-[8px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 py-2 text-sm tabular-nums text-[var(--text-primary)] focus-within:border-[var(--primary)] focus-within:ring-2 focus-within:ring-[var(--primary)]/25">
+                <span className="bidi-ltr">{toArabicDigits(toDate)}</span>
+                <input
+                  id="report-to"
+                  type="date"
+                  min={fromDate}
+                  value={toDate}
+                  onChange={(e) =>
+                    handleCustomDatesChange(fromDate, e.target.value)
+                  }
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                />
+              </div>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="report-staff">تصفية حسب الموظف</Label>

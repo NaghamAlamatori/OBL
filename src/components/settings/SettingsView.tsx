@@ -6,7 +6,6 @@ import {
   Loader2,
   Palette,
   Save,
-  ShieldAlert,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,7 +15,7 @@ import { Select } from "@/components/ui/select";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { STAFF_CALENDAR_COLOR_PRESETS } from "@/lib/constants/colors";
 import { broadcastSalonChange } from "@/hooks/useSalonRealtime";
-import { cn } from "@/lib/utils";
+import { cn, toArabicDigits } from "@/lib/utils";
 import type { CalendarViewType, SalonSettings, Staff } from "@/types/database";
 
 export function SettingsView({
@@ -130,24 +129,32 @@ export function SettingsView({
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="set-work-start">بداية العمل</Label>
-                  <Input
-                    id="set-work-start"
-                    type="time"
-                    required
-                    value={workStartTime}
-                    onChange={(e) => setWorkStartTime(e.target.value)}
-                  />
+                  <div className="relative flex min-h-[42px] w-full items-center rounded-[8px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 py-2 text-sm tabular-nums text-[var(--text-primary)] focus-within:border-[var(--primary)] focus-within:ring-2 focus-within:ring-[var(--primary)]/25">
+                    <span className="bidi-ltr">{toArabicDigits(workStartTime)}</span>
+                    <input
+                      id="set-work-start"
+                      type="time"
+                      required
+                      value={workStartTime}
+                      onChange={(e) => setWorkStartTime(e.target.value)}
+                      className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                    />
+                  </div>
                 </div>
 
                 <div className="space-y-1.5">
                   <Label htmlFor="set-work-end">نهاية العمل</Label>
-                  <Input
-                    id="set-work-end"
-                    type="time"
-                    required
-                    value={workEndTime}
-                    onChange={(e) => setWorkEndTime(e.target.value)}
-                  />
+                  <div className="relative flex min-h-[42px] w-full items-center rounded-[8px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 py-2 text-sm tabular-nums text-[var(--text-primary)] focus-within:border-[var(--primary)] focus-within:ring-2 focus-within:ring-[var(--primary)]/25">
+                    <span className="bidi-ltr">{toArabicDigits(workEndTime)}</span>
+                    <input
+                      id="set-work-end"
+                      type="time"
+                      required
+                      value={workEndTime}
+                      onChange={(e) => setWorkEndTime(e.target.value)}
+                      className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -291,17 +298,6 @@ export function SettingsView({
                 <Download className="size-4 text-[var(--primary)]" />
                 <span>تصدير كامل البيانات (JSON)</span>
               </a>
-
-              <div className="rounded-[8px] border border-[var(--warning)]/40 bg-[var(--warning-soft)] p-3 text-xs text-[var(--text-primary)]">
-                <div className="flex items-start gap-2">
-                  <ShieldAlert className="mt-0.5 size-4 shrink-0 text-[var(--warning-ink)]" />
-                  <p className="leading-relaxed">
-                    هذا النظام مصمم لإدارة الصالون بدون شاشة تسجيل دخول داخلية؛
-                    لذا يجب تشغيله خلف شبكة خاصة أو بوابة وصول محمية (مثل
-                    Cloudflare Access أو VPN) قبل إدخال بيانات العملاء الحقيقية.
-                  </p>
-                </div>
-              </div>
             </CardContent>
           </Card>
         </div>
