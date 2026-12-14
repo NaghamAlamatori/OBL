@@ -765,8 +765,8 @@ export function AppointmentForm({
                     </>
                   ) : (
                     <>
-                      <AlertTriangle className="size-4 shrink-0 text-red-700" />
-                      <span>{effectiveAvailability.message}</span>
+                      <AlertTriangle className="size-4 shrink-0 text-[var(--danger-ink)]" />
+                      <span>{toArabicDigits(effectiveAvailability.message ?? "")}</span>
                     </>
                   )}
                 </div>

@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { broadcastSalonChange } from "@/hooks/useSalonRealtime";
+import { toArabicDigits } from "@/lib/utils";
 import type { Staff, StaffOffDay } from "@/types/database";
 
 interface ConflictPreview {
@@ -241,7 +242,7 @@ export function OffDayForm({
             <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-700" />
             <div className="space-y-2">
               <p className="font-bold">
-                تنبيه: توجد مواعيد مجدولة للموظف خلال فترة الإجازة ({effectiveConflicts.length})
+                تنبيه: توجد مواعيد مجدولة للموظف خلال فترة الإجازة ({toArabicDigits(effectiveConflicts.length)})
               </p>
               <p className="text-xs text-amber-900">
                 لا يمكن حفظ يوم العطلة قبل تعديل أو إلغاء المواعيد التالية:
@@ -254,9 +255,12 @@ export function OffDayForm({
                   >
                     <span>
                       <span className="font-bold">{c.client_name}</span> —{" "}
-                      <span className="bidi-ltr">{c.appointment_date}</span> (
-                      <span className="bidi-ltr">
-                        {c.start_time} - {c.end_time}
+                      <span className="tabular-nums bidi-ltr">
+                        {toArabicDigits(c.appointment_date)}
+                      </span>{" "}
+                      (
+                      <span className="tabular-nums bidi-ltr">
+                        {toArabicDigits(c.start_time)} - {toArabicDigits(c.end_time)}
                       </span>
                       )
                     </span>

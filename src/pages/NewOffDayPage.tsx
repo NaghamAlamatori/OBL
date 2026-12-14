@@ -5,6 +5,7 @@ import { OffDayForm } from "@/components/off-days/OffDayForm";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PageError, PageLoader } from "@/components/ui/PageLoader";
+import { toArabicDigits } from "@/lib/utils";
 import type { Staff, StaffOffDay } from "@/types/database";
 
 export function NewOffDayPage() {
@@ -78,8 +79,8 @@ export function NewOffDayPage() {
                     </span>
                     <Badge variant="neutral">يوم عطلة</Badge>
                   </div>
-                  <p className="mt-1 text-taupe-ink bidi-ltr">
-                    {off.start_date} → {off.end_date}
+                  <p className="mt-1 tabular-nums text-[var(--text-muted)] bidi-ltr">
+                    {toArabicDigits(off.start_date)} → {toArabicDigits(off.end_date)}
                   </p>
                   {off.notes && (
                     <p className="mt-1 truncate text-espresso/80">

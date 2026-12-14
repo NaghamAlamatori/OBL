@@ -434,7 +434,7 @@ export function SalonCalendarDashboard({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="hidden items-center gap-2 lg:flex">
           <Link
             to="/appointments/new"
             className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-[8px] bg-[var(--primary-hover)] px-4 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-[var(--bronze)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2"
@@ -572,13 +572,20 @@ export function SalonCalendarDashboard({
                 اليوم
               </button>
 
-              <input
-                type="date"
-                value={selectedDate}
-                onChange={(e) => handleJumpToDate(e.target.value)}
-                aria-label="الانتقال إلى تاريخ محدد"
-                className="h-10 rounded-[8px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-xs font-medium tabular-nums text-[var(--text-primary)] focus-visible:border-[var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/25"
-              />
+              <div className="relative inline-flex h-10 items-center gap-2 rounded-[8px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-xs font-medium tabular-nums text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--surface-secondary)] focus-within:border-[var(--primary)] focus-within:ring-2 focus-within:ring-[var(--primary)]/25">
+                <CalendarDays
+                  className="size-3.5 shrink-0 text-[var(--primary)]"
+                  aria-hidden="true"
+                />
+                <span className="bidi-ltr">{toArabicDigits(selectedDate)}</span>
+                <input
+                  type="date"
+                  value={selectedDate}
+                  onChange={(e) => handleJumpToDate(e.target.value)}
+                  aria-label="الانتقال إلى تاريخ محدد"
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                />
+              </div>
             </div>
 
             {/* Group B: Day / Week / Month / Agenda Segmented Control */}
