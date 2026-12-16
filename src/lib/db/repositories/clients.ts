@@ -24,6 +24,7 @@ const clientSchema = z.object({
     .nullable(),
   date_of_birth: z.string().trim().optional().nullable(),
   notes: z.string().trim().optional().nullable(),
+  admin_notes: z.string().trim().optional().nullable(),
   is_archived: z.boolean().optional().default(false),
 });
 
@@ -37,6 +38,7 @@ interface RawClientRow extends Record<string, unknown> {
   email: string | null;
   date_of_birth: string | null;
   notes: string | null;
+  admin_notes?: string | null;
   is_archived: number;
   created_at: string;
   updated_at: string;
@@ -58,6 +60,7 @@ function mapClientRow(row: RawClientRow): Client {
     email: row.email ?? null,
     date_of_birth: row.date_of_birth ?? null,
     notes: row.notes ?? null,
+    admin_notes: row.admin_notes ?? null,
     is_archived: Boolean(row.is_archived),
     created_at: row.created_at,
     updated_at: row.updated_at,
@@ -234,6 +237,10 @@ export function updateClient(id: string, input: Partial<ClientInput>): Client {
         ? input.date_of_birth
         : existing.date_of_birth,
     notes: input.notes !== undefined ? input.notes : existing.notes,
+    admin_notes:
+      input.admin_notes !== undefined
+        ? input.admin_notes
+        : existing.admin_notes,
     is_archived:
       input.is_archived !== undefined
         ? input.is_archived
@@ -259,6 +266,7 @@ export function updateClient(id: string, input: Partial<ClientInput>): Client {
       email = ?,
       date_of_birth = ?,
       notes = ?,
+      admin_notes = ?,
       is_archived = ?,
       updated_at = ?
      WHERE id = ?`
@@ -269,6 +277,7 @@ export function updateClient(id: string, input: Partial<ClientInput>): Client {
     parsed.email || null,
     parsed.date_of_birth || null,
     parsed.notes || null,
+    parsed.admin_notes || null,
     parsed.is_archived ? 1 : 0,
     now,
     id

@@ -185,9 +185,9 @@ export function SettingsView({
                     value={slotInterval}
                     onChange={(e) => setSlotInterval(e.target.value)}
                   >
-                    <option value="15">١٥ دقيقة</option>
-                    <option value="30">٣٠ دقيقة</option>
-                    <option value="60">٦٠ دقيقة</option>
+                    <option value="15">15 دقيقة</option>
+                    <option value="30">30 دقيقة</option>
+                    <option value="60">60 دقيقة</option>
                   </Select>
                 </div>
               </div>

@@ -18,6 +18,7 @@ import "@fullcalendar/react/skeleton.css";
 import "@fullcalendar/react/themes/classic/theme.css";
 import "@fullcalendar/react/themes/classic/palette.css";
 import {
+  Cake,
   CalendarDays,
   CalendarOff,
   ChevronLeft,
@@ -53,6 +54,12 @@ interface DashboardStats {
   staffOffTodayCount: number;
 }
 
+interface BirthdayItem {
+  id: string;
+  full_name: string;
+  kind: "client" | "staff";
+}
+
 interface SalonCalendarDashboardProps {
   initialAppointments: AppointmentWithRelations[];
   initialOffDays: StaffOffDay[];
@@ -60,6 +67,7 @@ interface SalonCalendarDashboardProps {
   initialSettings: SalonSettings;
   initialStats: DashboardStats;
   initialToday: string;
+  initialBirthdaysToday?: BirthdayItem[];
 }
 
 type ExtendedCalendarView = CalendarViewType | "listWeek";
@@ -73,7 +81,7 @@ function addDaysToIsoDate(isoDate: string, days: number): string {
 function formatArabicShortDate(isoDate: string): string {
   const [y, m, d] = isoDate.split("-").map(Number);
   const dt = new Date(y, m - 1, d);
-  return new Intl.DateTimeFormat("ar-SA", {
+  return new Intl.DateTimeFormat("ar-SA-u-nu-latn", {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -109,6 +117,7 @@ export function SalonCalendarDashboard({
   initialSettings,
   initialStats,
   initialToday,
+  initialBirthdaysToday = [],
 }: SalonCalendarDashboardProps) {
   const navigate = useNavigate();
   const calendarRef = React.useRef<CalendarRef | null>(null);
@@ -121,6 +130,9 @@ export function SalonCalendarDashboard({
   const [settings, setSettings] = React.useState<SalonSettings>(initialSettings);
   const [stats, setStats] = React.useState<DashboardStats>(initialStats);
   const [today, setToday] = React.useState<string>(initialToday);
+  const [birthdaysToday, setBirthdaysToday] = React.useState<BirthdayItem[]>(
+    initialBirthdaysToday
+  );
 
   const [selectedStaffId, setSelectedStaffId] = React.useState<string>("all");
   const [searchQuery, setSearchQuery] = React.useState<string>("");
@@ -185,6 +197,9 @@ export function SalonCalendarDashboard({
       if (data.settings) setSettings(data.settings);
       if (data.stats) setStats(data.stats);
       if (data.today) setToday(data.today);
+      if (Array.isArray(data.birthdaysToday)) {
+        setBirthdaysToday(data.birthdaysToday);
+      }
     } finally {
       setLoading(false);
     }
@@ -413,7 +428,7 @@ export function SalonCalendarDashboard({
 
   const todayFormattedHeader = React.useMemo(() => {
     const [y, m, d] = today.split("-").map(Number);
-    return new Intl.DateTimeFormat("ar-SA", {
+    return new Intl.DateTimeFormat("ar-SA-u-nu-latn", {
       weekday: "long",
       year: "numeric",
       month: "long",
@@ -521,6 +536,53 @@ export function SalonCalendarDashboard({
             اليوم
           </Link>
         </div>
+      </div>
+
+      {/* Today's Birthdays Card (Clients & Staff) */}
+      <div className="rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-card)]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Cake
+              className="size-4 shrink-0 text-[var(--primary)]"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <h2 className="text-xs font-semibold text-[var(--text-primary)]">
+              أعياد ميلاد اليوم
+            </h2>
+            <Badge variant="default" className="tabular-nums">
+              {formatNumber(birthdaysToday.length)}
+            </Badge>
+          </div>
+          {birthdaysToday.length === 0 && (
+            <p className="text-xs text-[var(--text-muted)]">
+              لا توجد أعياد ميلاد اليوم
+            </p>
+          )}
+        </div>
+
+        {birthdaysToday.length > 0 && (
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            {birthdaysToday.map((item) => (
+              <Link
+                key={`${item.kind}-${item.id}`}
+                to={
+                  item.kind === "client"
+                    ? `/clients/${item.id}`
+                    : `/staff/${item.id}`
+                }
+                className="inline-flex items-center gap-2 rounded-[8px] border border-[var(--border)] bg-[var(--background)]/60 px-3 py-1.5 text-xs transition-colors duration-150 hover:bg-[var(--primary-soft)]"
+              >
+                <span className="font-medium text-[var(--text-primary)]">
+                  {item.full_name}
+                </span>
+                <span className="rounded-[4px] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">
+                  {item.kind === "client" ? "عميل" : "موظف"}
+                </span>
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Main Calendar Workspace (§8) */}
@@ -837,7 +899,7 @@ export function SalonCalendarDashboard({
                   listPlugin,
                 ]}
                 initialView={activeView}
-                locale={arSaLocale}
+                locale={{ ...arSaLocale, code: "ar-u-nu-latn" }}
                 direction="rtl"
                 headerToolbar={false}
                 events={events}

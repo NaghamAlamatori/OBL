@@ -1,7 +1,8 @@
 import * as React from "react";
 import { Link, useLocation } from "react-router-dom";
-import { CalendarOff, Menu, Plus, X } from "lucide-react";
+import { CalendarOff, LogOut, Menu, Plus, X } from "lucide-react";
 import { MAIN_NAV_ITEMS } from "@/lib/navigation";
+import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 import { OliverLogo } from "@/components/brand/OliverLogo";
 import { ShellProvider, useShellContext } from "@/components/layout/ShellContext";
@@ -27,6 +28,14 @@ function SidebarContent({
 }) {
   const { pathname } = useLocation();
   const { staffLegend } = useShellContext();
+  const { user, logout } = useAuth();
+  const isAdmin = user?.role === "admin";
+
+  const visibleNavItems = isAdmin
+    ? MAIN_NAV_ITEMS
+    : MAIN_NAV_ITEMS.filter(
+        (item) => item.href === "/" || item.href === "/clients"
+      );
 
   const offDaysActive = pathname.startsWith("/off-days");
 
@@ -38,7 +47,7 @@ function SidebarContent({
         </div>
 
         <nav aria-label="التنقل الرئيسي" className="space-y-0.5">
-          {MAIN_NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const active = isRouteActive(
               pathname,
@@ -77,72 +86,96 @@ function SidebarContent({
             );
           })}
 
-          <Link
-            to="/off-days/new"
-            onClick={onNavigate}
-            aria-current={offDaysActive ? "page" : undefined}
-            className={cn(
-              "relative flex min-h-10 items-center gap-3 rounded-[6px] px-3 py-2 text-[14px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-1",
-              offDaysActive
-                ? "bg-[var(--primary-soft)]/75 font-semibold text-[var(--bronze)]"
-                : "font-normal text-[var(--text-primary)] hover:bg-[var(--surface-secondary)]/75"
-            )}
-          >
-            {offDaysActive && (
-              <span
-                className="absolute inset-y-2 start-0 w-[3px] rounded-full bg-[var(--primary)]"
-                aria-hidden="true"
-              />
-            )}
-            <CalendarOff
-              aria-hidden="true"
-              strokeWidth={1.75}
+          {isAdmin && (
+            <Link
+              to="/off-days/new"
+              onClick={onNavigate}
+              aria-current={offDaysActive ? "page" : undefined}
               className={cn(
-                "size-[17px] shrink-0",
-                offDaysActive ? "text-[var(--bronze)]" : "text-[var(--text-muted)]"
+                "relative flex min-h-10 items-center gap-3 rounded-[6px] px-3 py-2 text-[14px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-1",
+                offDaysActive
+                  ? "bg-[var(--primary-soft)]/75 font-semibold text-[var(--bronze)]"
+                  : "font-normal text-[var(--text-primary)] hover:bg-[var(--surface-secondary)]/75"
               )}
-            />
-            <span>إضافة يوم عطلة</span>
-          </Link>
+            >
+              {offDaysActive && (
+                <span
+                  className="absolute inset-y-2 start-0 w-[3px] rounded-full bg-[var(--primary)]"
+                  aria-hidden="true"
+                />
+              )}
+              <CalendarOff
+                aria-hidden="true"
+                strokeWidth={1.75}
+                className={cn(
+                  "size-[17px] shrink-0",
+                  offDaysActive ? "text-[var(--bronze)]" : "text-[var(--text-muted)]"
+                )}
+              />
+              <span>إضافة يوم عطلة</span>
+            </Link>
+          )}
         </nav>
       </div>
 
-      {staffLegend.length > 0 && (
-        <div className="border-t border-[var(--border)] pt-3.5">
-          <div className="mb-2 flex items-center justify-between gap-2 px-1">
-            <p className="text-xs font-semibold text-[var(--text-primary)]">
-              الموظفون
-            </p>
-            <Link
-              to="/staff"
-              onClick={onNavigate}
-              className="text-[11px] font-medium text-[var(--text-muted)] transition-colors duration-150 hover:text-[var(--bronze)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] rounded-[4px]"
-            >
-              عرض الكل
-            </Link>
+      <div className="space-y-3">
+        {isAdmin && staffLegend.length > 0 && (
+          <div className="border-t border-[var(--border)] pt-3.5">
+            <div className="mb-2 flex items-center justify-between gap-2 px-1">
+              <p className="text-xs font-semibold text-[var(--text-primary)]">
+                الموظفون
+              </p>
+              <Link
+                to="/staff"
+                onClick={onNavigate}
+                className="text-[11px] font-medium text-[var(--text-muted)] transition-colors duration-150 hover:text-[var(--bronze)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] rounded-[4px]"
+              >
+                عرض الكل
+              </Link>
+            </div>
+            <ul className="space-y-0.5">
+              {staffLegend
+                .filter((s) => s.is_active)
+                .map((member) => (
+                  <li key={member.id}>
+                    <Link
+                      to={`/staff/${member.id}`}
+                      onClick={onNavigate}
+                      className="flex items-center justify-between gap-2.5 rounded-[6px] px-2 py-1.5 text-xs text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--surface-secondary)]/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+                    >
+                      <span className="truncate">{member.full_name}</span>
+                      <span
+                        className="size-2.5 shrink-0 rounded-full border border-black/10"
+                        style={{ backgroundColor: member.calendar_color }}
+                        aria-hidden="true"
+                      />
+                    </Link>
+                  </li>
+                ))}
+            </ul>
           </div>
-          <ul className="space-y-0.5">
-            {staffLegend
-              .filter((s) => s.is_active)
-              .map((member) => (
-                <li key={member.id}>
-                  <Link
-                    to={`/staff/${member.id}`}
-                    onClick={onNavigate}
-                    className="flex items-center justify-between gap-2.5 rounded-[6px] px-2 py-1.5 text-xs text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--surface-secondary)]/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
-                  >
-                    <span className="truncate">{member.full_name}</span>
-                    <span
-                      className="size-2.5 shrink-0 rounded-full border border-black/10"
-                      style={{ backgroundColor: member.calendar_color }}
-                      aria-hidden="true"
-                    />
-                  </Link>
-                </li>
-              ))}
-          </ul>
+        )}
+
+        <div className="border-t border-[var(--border)] pt-3">
+          <div className="mb-2 flex items-center justify-between px-1 text-xs">
+            <span className="font-medium text-[var(--text-muted)]">الحساب</span>
+            <span className="font-semibold text-[var(--bronze)]">
+              {user?.displayName}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              onNavigate?.();
+              void logout();
+            }}
+            className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-[6px] px-3 py-1.5 text-xs font-medium text-[var(--danger-ink)] transition-colors duration-150 hover:bg-[var(--danger-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+          >
+            <LogOut className="size-4 shrink-0" aria-hidden="true" />
+            <span>تسجيل الخروج</span>
+          </button>
         </div>
-      )}
+      </div>
     </div>
   );
 }
@@ -165,7 +198,11 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [drawerOpen, closeDrawer]);
 
-  const mobileQuickItems = MAIN_NAV_ITEMS.slice(0, 3); // التقويم، العملاء، الموظفون
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
+  const mobileQuickItems = isAdmin
+    ? MAIN_NAV_ITEMS.slice(0, 3) // التقويم، العملاء، الموظفون
+    : MAIN_NAV_ITEMS.slice(0, 2); // التقويم، العملاء
 
   return (
     <div className="min-h-dvh bg-[var(--background)] text-[var(--text-primary)]">

@@ -20,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { CurrencyText } from "@/components/ui/CurrencyText";
 import { broadcastSalonChange } from "@/hooks/useSalonRealtime";
+import { useAuth } from "@/contexts/AuthContext";
 import { formatNumber, toArabicDigits } from "@/lib/utils";
 import type {
   AppointmentStatus,
@@ -57,6 +58,8 @@ export function ClientProfileView({
   settings,
   today,
 }: ClientProfileViewProps) {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
   const [client, setClient] = React.useState<Client>(initialClient);
   const [editOpen, setEditOpen] = React.useState(false);
 
@@ -67,10 +70,34 @@ export function ClientProfileView({
     client.date_of_birth ?? ""
   );
   const [notes, setNotes] = React.useState(client.notes ?? "");
+  const [adminNotes, setAdminNotes] = React.useState(client.admin_notes ?? "");
 
   const [saving, setSaving] = React.useState(false);
+  const [savingNote, setSavingNote] = React.useState(false);
+  const [noteSaved, setNoteSaved] = React.useState(false);
   const [archiving, setArchiving] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+
+  const handleSaveAdminNote = async () => {
+    setSavingNote(true);
+    setNoteSaved(false);
+    try {
+      const res = await fetch(`/api/clients/${client.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ admin_notes: adminNotes.trim() || null }),
+      });
+      const data = await res.json();
+      if (res.ok && data.client) {
+        setClient(data.client);
+        setAdminNotes(data.client.admin_notes ?? "");
+        setNoteSaved(true);
+        broadcastSalonChange("clients");
+      }
+    } finally {
+      setSavingNote(false);
+    }
+  };
 
   const upcomingAppointments = appointments.filter(
     (a) => a.status === "scheduled" && a.appointment_date >= today
@@ -148,37 +175,43 @@ export function ClientProfileView({
         <div className="flex flex-wrap items-center gap-2">
           <Link
             to="/appointments/new"
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-[8px] bg-[var(--primary-hover)] px-4 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-[var(--bronze)]"
+            className="inline-flex h-[42px] items-center gap-2 rounded-[8px] border border-transparent bg-[var(--primary-hover)] px-4 py-2 text-sm font-medium text-white transition-colors duration-150 hover:bg-[var(--bronze)]"
           >
             <Plus className="size-4" />
             <span>حجز موعد</span>
           </Link>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setEditOpen(true)}
-          >
-            <Edit className="size-4 text-gold" />
-            <span>تعديل البيانات</span>
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={archiving}
-            onClick={handleToggleArchive}
-          >
-            {client.is_archived ? (
-              <>
-                <ArchiveRestore className="size-4" />
-                <span>استعادة</span>
-              </>
-            ) : (
-              <>
-                <Archive className="size-4" />
-                <span>أرشفة</span>
-              </>
-            )}
-          </Button>
+          {isAdmin && (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-[42px]"
+                onClick={() => setEditOpen(true)}
+              >
+                <Edit className="size-4 text-gold" />
+                <span>تعديل البيانات</span>
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                className="h-[42px]"
+                disabled={archiving}
+                onClick={handleToggleArchive}
+              >
+                {client.is_archived ? (
+                  <>
+                    <ArchiveRestore className="size-4" />
+                    <span>استعادة</span>
+                  </>
+                ) : (
+                  <>
+                    <Archive className="size-4" />
+                    <span>أرشفة</span>
+                  </>
+                )}
+              </Button>
+            </>
+          )}
         </div>
       </div>
 
@@ -267,12 +300,49 @@ export function ClientProfileView({
                 {client.date_of_birth ? toArabicDigits(client.date_of_birth) : "—"}
               </span>
             </div>
-            <div className="border-t border-border pt-3">
-              <p className="mb-1 text-xs font-semibold text-taupe-ink">ملاحظات</p>
-              <p className="rounded-xl bg-ivory-soft p-3 text-xs text-espresso">
+            <div className="border-t border-[var(--border)] pt-3">
+              <p className="mb-1 text-xs font-semibold text-[var(--text-muted)]">
+                ملاحظات عامة
+              </p>
+              <p className="rounded-[8px] bg-[var(--surface-secondary)] p-3 text-xs text-[var(--text-primary)]">
                 {client.notes || "لا توجد ملاحظات مسجلة."}
               </p>
             </div>
+            {isAdmin && (
+              <div className="space-y-2 border-t border-[var(--border)] pt-3">
+                <Label htmlFor="admin-client-note">
+                  ملاحظات خاصة بالمدير (سرية)
+                </Label>
+                <Textarea
+                  id="admin-client-note"
+                  value={adminNotes}
+                  onChange={(e) => {
+                    setAdminNotes(e.target.value);
+                    setNoteSaved(false);
+                  }}
+                  placeholder="إضافة ملاحظة سرية تظهر للمدير فقط..."
+                  className="min-h-20 text-xs"
+                />
+                <div className="flex items-center justify-between gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={savingNote}
+                    onClick={handleSaveAdminNote}
+                  >
+                    {savingNote && (
+                      <Loader2 className="size-3.5 motion-safe:animate-spin" />
+                    )}
+                    <span>حفظ الملاحظة</span>
+                  </Button>
+                  {noteSaved && (
+                    <span className="text-[11px] font-medium text-[var(--success-ink)]">
+                      تم الحفظ
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
 

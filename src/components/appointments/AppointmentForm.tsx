@@ -470,7 +470,7 @@ export function AppointmentForm({
               <section className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
-                    ١. بيانات العميل
+                    1. بيانات العميل
                   </h2>
                   <div className="flex items-center gap-2">
                     {selectedClient && (
@@ -689,7 +689,7 @@ export function AppointmentForm({
               {/* Section 2: Date, Time & Staff */}
               <section className="space-y-4 border-t border-[var(--border)] pt-5">
                 <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
-                  ٢. تفاصيل الموعد والوقت
+                  2. تفاصيل الموعد والوقت
                 </h2>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <div className="space-y-1.5">
@@ -776,7 +776,7 @@ export function AppointmentForm({
               <section className="space-y-3 border-t border-[var(--border)] pt-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
-                    ٣. الخدمات *
+                    3. الخدمات *
                   </h2>
                   <span className="text-xs font-medium tabular-nums text-[var(--text-muted)]">
                     المدة الإجمالية: {toArabicDigits(totalDurationMinutes)} دقيقة
@@ -921,7 +921,7 @@ export function AppointmentForm({
                     id="appt-future-plan"
                     value={futurePlan}
                     onChange={(e) => setFuturePlan(e.target.value)}
-                    placeholder="مثلاً: جلسة علاج بعد ٣ أسابيع"
+                    placeholder="مثلاً: جلسة علاج بعد 3 أسابيع"
                   />
                 </div>
 

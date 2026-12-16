@@ -20,6 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog } from "@/components/ui/dialog";
 import { CurrencyText } from "@/components/ui/CurrencyText";
 import { broadcastSalonChange } from "@/hooks/useSalonRealtime";
+import { useAuth } from "@/contexts/AuthContext";
 import { toArabicDigits } from "@/lib/utils";
 import type {
   AppointmentStatus,
@@ -53,6 +54,8 @@ export function AppointmentDetailsView({
   settings: SalonSettings;
 }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
   const [appointment, setAppointment] =
     React.useState<AppointmentWithRelations>(initialAppointment);
   const [updatingStatus, setUpdatingStatus] =
@@ -128,23 +131,25 @@ export function AppointmentDetailsView({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            to={`/appointments/${appointment.id}/edit`}
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-[8px] border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--surface-secondary)]"
-          >
-            <Edit className="size-4 text-[var(--primary)]" />
-            <span>تعديل</span>
-          </Link>
-          <Button
-            type="button"
-            variant="destructive"
-            onClick={() => setDeleteDialogOpen(true)}
-          >
-            <Trash2 className="size-4" />
-            <span>حذف</span>
-          </Button>
-        </div>
+        {isAdmin && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to={`/appointments/${appointment.id}/edit`}
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-[8px] border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--surface-secondary)]"
+            >
+              <Edit className="size-4 text-[var(--primary)]" />
+              <span>تعديل</span>
+            </Link>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => setDeleteDialogOpen(true)}
+            >
+              <Trash2 className="size-4" />
+              <span>حذف</span>
+            </Button>
+          </div>
+        )}
       </div>
 
       {errorMessage && (
@@ -157,6 +162,7 @@ export function AppointmentDetailsView({
       )}
 
       {/* Status Management Bar */}
+      {isAdmin && (
       <Card>
         <CardContent className="flex flex-wrap items-center gap-2.5 p-4">
           <span className="text-xs font-bold text-taupe-ink me-2">
@@ -228,6 +234,7 @@ export function AppointmentDetailsView({
           )}
         </CardContent>
       </Card>
+      )}
 
       {/* Main Details Grid */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">

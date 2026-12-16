@@ -1,5 +1,8 @@
 import { Navigate, Route, Routes } from "react-router-dom";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { AppShell } from "@/components/layout/AppShell";
+import { PageLoader } from "@/components/ui/PageLoader";
+import { LoginPage } from "@/pages/LoginPage";
 import { CalendarPage } from "@/pages/CalendarPage";
 import { NewAppointmentPage } from "@/pages/NewAppointmentPage";
 import { AppointmentDetailsPage } from "@/pages/AppointmentDetailsPage";
@@ -14,7 +17,31 @@ import { ServicesPage } from "@/pages/ServicesPage";
 import { ReportsPage } from "@/pages/ReportsPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 
-export function App() {
+function AdminOnly({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
+  if (user?.role !== "admin") {
+    return <Navigate to="/" replace />;
+  }
+  return <>{children}</>;
+}
+
+function AuthenticatedApp() {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-[var(--background)] p-4">
+        <div className="w-full max-w-md">
+          <PageLoader message="جاري التحقق من الجلسة..." />
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <LoginPage />;
+  }
+
   return (
     <AppShell>
       <Routes>
@@ -23,19 +50,80 @@ export function App() {
         <Route path="/appointments/:id" element={<AppointmentDetailsPage />} />
         <Route
           path="/appointments/:id/edit"
-          element={<EditAppointmentPage />}
+          element={
+            <AdminOnly>
+              <EditAppointmentPage />
+            </AdminOnly>
+          }
         />
-        <Route path="/off-days/new" element={<NewOffDayPage />} />
-        <Route path="/off-days/:id/edit" element={<EditOffDayPage />} />
+        <Route
+          path="/off-days/new"
+          element={
+            <AdminOnly>
+              <NewOffDayPage />
+            </AdminOnly>
+          }
+        />
+        <Route
+          path="/off-days/:id/edit"
+          element={
+            <AdminOnly>
+              <EditOffDayPage />
+            </AdminOnly>
+          }
+        />
         <Route path="/clients" element={<ClientsPage />} />
         <Route path="/clients/:id" element={<ClientProfilePage />} />
-        <Route path="/staff" element={<StaffPage />} />
-        <Route path="/staff/:id" element={<StaffProfilePage />} />
-        <Route path="/services" element={<ServicesPage />} />
-        <Route path="/reports" element={<ReportsPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
+        <Route
+          path="/staff"
+          element={
+            <AdminOnly>
+              <StaffPage />
+            </AdminOnly>
+          }
+        />
+        <Route
+          path="/staff/:id"
+          element={
+            <AdminOnly>
+              <StaffProfilePage />
+            </AdminOnly>
+          }
+        />
+        <Route
+          path="/services"
+          element={
+            <AdminOnly>
+              <ServicesPage />
+            </AdminOnly>
+          }
+        />
+        <Route
+          path="/reports"
+          element={
+            <AdminOnly>
+              <ReportsPage />
+            </AdminOnly>
+          }
+        />
+        <Route
+          path="/settings"
+          element={
+            <AdminOnly>
+              <SettingsPage />
+            </AdminOnly>
+          }
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </AppShell>
+  );
+}
+
+export function App() {
+  return (
+    <AuthProvider>
+      <AuthenticatedApp />
+    </AuthProvider>
   );
 }

@@ -14,7 +14,7 @@ export function CurrencyText({
   className,
 }: CurrencyTextProps) {
   const safe = Number.isFinite(amount) ? amount : 0;
-  const formatted = new Intl.NumberFormat("ar-SA", {
+  const formatted = new Intl.NumberFormat("en-US", {
     minimumFractionDigits: safe % 1 === 0 ? 0 : 2,
     maximumFractionDigits: 2,
   }).format(safe);

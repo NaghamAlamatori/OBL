@@ -298,4 +298,20 @@ export function runMigrations(db: DatabaseSync): void {
       `INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?, ?)`
     ).run("20261211_0005_luxury_muted_staff_colors", now);
   }
+
+  const adminNotesMig = db
+    .prepare("SELECT 1 AS applied FROM schema_migrations WHERE version = ?")
+    .get("20261216_0006_client_admin_notes") as { applied?: number } | undefined;
+
+  if (!adminNotesMig?.applied) {
+    const cols = db
+      .prepare(`PRAGMA table_info(clients)`)
+      .all() as Array<{ name: string }>;
+    if (!cols.some((c) => c.name === "admin_notes")) {
+      db.exec(`ALTER TABLE clients ADD COLUMN admin_notes TEXT;`);
+    }
+    db.prepare(
+      `INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?, ?)`
+    ).run("20261216_0006_client_admin_notes", now);
+  }
 }

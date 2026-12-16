@@ -20,6 +20,11 @@ interface CalendarResponse {
     staffOffTodayCount: number;
   };
   today: string;
+  birthdaysToday?: Array<{
+    id: string;
+    full_name: string;
+    kind: "client" | "staff";
+  }>;
 }
 
 export function CalendarPage() {
@@ -54,6 +59,7 @@ export function CalendarPage() {
       initialSettings={data.settings}
       initialStats={data.stats}
       initialToday={data.today}
+      initialBirthdaysToday={data.birthdaysToday ?? []}
     />
   );
 }

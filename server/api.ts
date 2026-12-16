@@ -3,6 +3,14 @@ import os from "node:os";
 import path from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { ZodError } from "zod";
+import {
+  canReceptionAccess,
+  clearSessionCookie,
+  createSessionToken,
+  getSessionUser,
+  setSessionCookie,
+  verifyCredentials,
+} from "./auth.ts";
 import { subscribeSalonChanges } from "@/lib/events/realtime";
 import {
   checkAppointmentAvailability,
@@ -119,6 +127,61 @@ export async function handleApiRequest(
   }
 
   try {
+    // 0. Authentication routes
+    if (pathname === "/api/auth/login" && method === "POST") {
+      const body = (await readJsonBody(req)) as {
+        username?: string;
+        password?: string;
+      };
+      const user = verifyCredentials(
+        body.username ?? "",
+        body.password ?? ""
+      );
+      if (!user) {
+        sendJson(res, 401, {
+          error: "اسم المستخدم أو كلمة المرور غير صحيحة.",
+        });
+        return true;
+      }
+      const token = createSessionToken(user);
+      setSessionCookie(res, token);
+      sendJson(res, 200, { user });
+      return true;
+    }
+
+    if (pathname === "/api/auth/logout" && method === "POST") {
+      clearSessionCookie(res);
+      sendJson(res, 200, { ok: true });
+      return true;
+    }
+
+    if (pathname === "/api/auth/me" && method === "GET") {
+      const user = getSessionUser(req);
+      if (!user) {
+        sendJson(res, 401, { error: "غير مصرح. يرجى تسجيل الدخول." });
+        return true;
+      }
+      sendJson(res, 200, { user });
+      return true;
+    }
+
+    // Require authenticated session for all other /api/* routes
+    const sessionUser = getSessionUser(req);
+    if (!sessionUser) {
+      sendJson(res, 401, { error: "يرجى تسجيل الدخول أولاً." });
+      return true;
+    }
+
+    if (
+      sessionUser.role === "reception" &&
+      !canReceptionAccess(pathname, method)
+    ) {
+      sendJson(res, 403, {
+        error: "ليس لديك صلاحية للقيام بهذا الإجراء.",
+      });
+      return true;
+    }
+
     // 1. SSE Realtime Events
     if (pathname === "/api/events" && method === "GET") {
       res.writeHead(200, {
@@ -172,6 +235,24 @@ export async function handleApiRequest(
       const staff = listStaff();
       const stats = getDashboardStats(today);
 
+      const monthDay = today.slice(5, 10);
+      const clientBirthdays = listClients({ includeArchived: false })
+        .filter((c) => c.date_of_birth?.slice(5, 10) === monthDay)
+        .map((c) => ({
+          id: c.id,
+          full_name: c.full_name,
+          kind: "client" as const,
+        }));
+      const staffBirthdays = staff
+        .filter(
+          (s) => s.is_active && s.date_of_birth?.slice(5, 10) === monthDay
+        )
+        .map((s) => ({
+          id: s.id,
+          full_name: s.full_name,
+          kind: "staff" as const,
+        }));
+
       sendJson(res, 200, {
         appointments,
         offDays,
@@ -179,6 +260,7 @@ export async function handleApiRequest(
         settings,
         stats,
         today,
+        birthdaysToday: [...clientBirthdays, ...staffBirthdays],
       });
       return true;
     }
