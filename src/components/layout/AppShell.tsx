@@ -5,7 +5,9 @@ import { MAIN_NAV_ITEMS } from "@/lib/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 import { OliverLogo } from "@/components/brand/OliverLogo";
-import { ShellProvider, useShellContext } from "@/components/layout/ShellContext";
+import { ShellProvider } from "@/components/layout/ShellContext";
+import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 
 function isRouteActive(
   pathname: string,
@@ -23,11 +25,13 @@ function isRouteActive(
 
 function SidebarContent({
   onNavigate,
+  onRequestLogout,
 }: {
   onNavigate?: () => void;
+  onRequestLogout: () => void;
 }) {
   const { pathname } = useLocation();
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const isAdmin = user?.role === "admin";
 
   const visibleNavItems = isAdmin
@@ -130,7 +134,7 @@ function SidebarContent({
             type="button"
             onClick={() => {
               onNavigate?.();
-              void logout();
+              onRequestLogout();
             }}
             className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-[6px] px-3 py-1.5 text-xs font-medium text-[var(--danger-ink)] transition-colors duration-150 hover:bg-[var(--danger-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
           >
@@ -145,6 +149,8 @@ function SidebarContent({
 
 function AppShellInner({ children }: { children: React.ReactNode }) {
   const { pathname } = useLocation();
+  const { user, logout } = useAuth();
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = React.useState(false);
   const [drawerPath, setDrawerPath] = React.useState<string | null>(null);
   const drawerOpen = drawerPath === pathname;
   const openDrawer = () => setDrawerPath(pathname);
@@ -161,7 +167,6 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [drawerOpen, closeDrawer]);
 
-  const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const mobileQuickItems = isAdmin
     ? MAIN_NAV_ITEMS.slice(0, 3) // التقويم، العملاء، الموظفون
@@ -226,7 +231,10 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
               </button>
             </div>
             <div className="flex-1 overflow-y-auto">
-              <SidebarContent onNavigate={closeDrawer} />
+              <SidebarContent
+                onNavigate={closeDrawer}
+                onRequestLogout={() => setLogoutConfirmOpen(true)}
+              />
             </div>
           </aside>
         </div>
@@ -237,7 +245,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         {/* Desktop Right Sidebar (>= 1024px) — integrated surface, subtle border */}
         <aside className="hidden w-[244px] shrink-0 border-e border-[var(--border)] bg-[var(--surface)] lg:block">
           <div className="sticky top-0 h-dvh overflow-y-auto">
-            <SidebarContent />
+            <SidebarContent onRequestLogout={() => setLogoutConfirmOpen(true)} />
           </div>
         </aside>
 
@@ -300,6 +308,33 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
           </button>
         </div>
       </nav>
+
+      <Dialog
+        open={logoutConfirmOpen}
+        onOpenChange={setLogoutConfirmOpen}
+        title="تأكيد تسجيل الخروج"
+        description="هل أنت متأكد من رغبتك في تسجيل الخروج من النظام؟"
+      >
+        <div className="flex items-center justify-end gap-2 pt-2">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setLogoutConfirmOpen(false)}
+          >
+            إلغاء
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            onClick={() => {
+              setLogoutConfirmOpen(false);
+              void logout();
+            }}
+          >
+            تسجيل الخروج
+          </Button>
+        </div>
+      </Dialog>
     </div>
   );
 }

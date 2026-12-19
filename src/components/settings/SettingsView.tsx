@@ -66,6 +66,10 @@ export function SettingsView({
     e.preventDefault();
     setSuccessMsg(null);
     setErrorMsg(null);
+    if (!loungeName.trim() || !workStartTime || !workEndTime) {
+      setErrorMsg("يرجى تعبئة جميع الحقول المطلوبة (*).");
+      return;
+    }
     setSavingSettings(true);
 
     try {
@@ -130,7 +134,7 @@ export function SettingsView({
             <CardTitle className="text-lg">إعدادات الصالون والتقويم</CardTitle>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleSaveSettings} className="space-y-5">
+            <form onSubmit={handleSaveSettings} noValidate className="space-y-5">
               <div className="space-y-1.5">
                 <Label htmlFor="set-lounge-name">اسم الصالون *</Label>
                 <Input
@@ -143,7 +147,7 @@ export function SettingsView({
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label htmlFor="set-work-start">بداية العمل</Label>
+                  <Label htmlFor="set-work-start">بداية العمل *</Label>
                   <div className="relative flex min-h-[42px] w-full items-center rounded-[8px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 py-2 text-sm tabular-nums text-[var(--text-primary)] focus-within:border-[var(--primary)] focus-within:ring-2 focus-within:ring-[var(--primary)]/25">
                     <span className="bidi-ltr">{toArabicDigits(workStartTime)}</span>
                     <input
@@ -158,7 +162,7 @@ export function SettingsView({
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="set-work-end">نهاية العمل</Label>
+                  <Label htmlFor="set-work-end">نهاية العمل *</Label>
                   <div className="relative flex min-h-[42px] w-full items-center rounded-[8px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 py-2 text-sm tabular-nums text-[var(--text-primary)] focus-within:border-[var(--primary)] focus-within:ring-2 focus-within:ring-[var(--primary)]/25">
                     <span className="bidi-ltr">{toArabicDigits(workEndTime)}</span>
                     <input

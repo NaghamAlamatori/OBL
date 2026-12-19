@@ -32,6 +32,9 @@ import {
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
+import { HoldToConfirmButton } from "@/components/ui/HoldToConfirmButton";
 import { Input } from "@/components/ui/input";
 import { useShellContext } from "@/components/layout/ShellContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -150,6 +153,12 @@ export function SalonCalendarDashboard({
   const [selectedDate, setSelectedDate] = React.useState<string>(initialToday);
   const [calendarTitle, setCalendarTitle] = React.useState<string>("");
   const [loading, setLoading] = React.useState<boolean>(false);
+  const [viewingAppointment, setViewingAppointment] =
+    React.useState<AppointmentWithRelations | null>(null);
+  const [updatingStatus, setUpdatingStatus] =
+    React.useState<AppointmentStatus | null>(null);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = React.useState(false);
+  const [deletingAppt, setDeletingAppt] = React.useState(false);
 
   // Sync active staff legend to AppShell sidebar
   React.useEffect(() => {
@@ -326,7 +335,8 @@ export function SalonCalendarDashboard({
       offDay?: StaffOffDay;
     };
     if (props.kind === "appointment" && props.appointment) {
-      navigate(`/appointments/${props.appointment.id}`);
+      setConfirmDeleteOpen(false);
+      setViewingAppointment(props.appointment);
     } else if (props.kind === "offday" && props.offDay) {
       navigate(`/off-days/${props.offDay.id}/edit`);
     }
@@ -883,10 +893,14 @@ export function SalonCalendarDashboard({
                           const statusBadge = STATUS_BADGE_MAP[appt.status];
 
                           return (
-                            <Link
+                            <button
                               key={appt.id}
-                              to={`/appointments/${appt.id}`}
-                              className="block rounded-[7px] border p-3 transition-opacity duration-150 hover:opacity-95"
+                              type="button"
+                              onClick={() => {
+                                setConfirmDeleteOpen(false);
+                                setViewingAppointment(appt);
+                              }}
+                              className="block w-full cursor-pointer rounded-[7px] border p-3 text-start transition-opacity duration-150 hover:opacity-95"
                               style={{
                                 backgroundColor: isCancelled
                                   ? "#F3EFEA"
@@ -932,7 +946,7 @@ export function SalonCalendarDashboard({
                                   {statusBadge.label}
                                 </span>
                               </div>
-                            </Link>
+                            </button>
                           );
                         })}
                       </div>
@@ -1006,6 +1020,204 @@ export function SalonCalendarDashboard({
           )}
         </div>
       </Card>
+
+      {/* Quick Appointment Details Pop-up */}
+      <Dialog
+        open={Boolean(viewingAppointment)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setViewingAppointment(null);
+            setConfirmDeleteOpen(false);
+          }
+        }}
+        title="تفاصيل الموعد"
+      >
+        {viewingAppointment && (
+          <div className="space-y-4 text-sm">
+            {/* Date, Time (LTR) & Status Badge */}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+              <div className="flex items-center gap-2 tabular-nums">
+                <span>{toArabicDigits(viewingAppointment.appointment_date)}</span>
+                <span>•</span>
+                <span dir="ltr" className="inline-block">
+                  {toArabicDigits(viewingAppointment.start_time)} -{" "}
+                  {toArabicDigits(viewingAppointment.end_time)}
+                </span>
+              </div>
+              <span
+                className={cn(
+                  "rounded-[6px] px-2.5 py-0.5 text-xs font-medium",
+                  STATUS_BADGE_MAP[viewingAppointment.status].className
+                )}
+              >
+                {STATUS_BADGE_MAP[viewingAppointment.status].label}
+              </span>
+            </div>
+
+            {/* Client Card: stacked bold name + muted LTR phone */}
+            <div className="rounded-[8px] border border-[var(--border)] bg-[var(--surface-secondary)]/50 p-3">
+              <p className="text-[11px] text-[var(--text-muted)]">العميل</p>
+              <Link
+                to={`/clients/${viewingAppointment.client_id}`}
+                className="mt-0.5 block text-sm font-semibold text-[var(--bronze)] hover:underline"
+              >
+                {viewingAppointment.client?.full_name}
+              </Link>
+              {viewingAppointment.client?.mobile_number && (
+                <p
+                  dir="ltr"
+                  className="mt-0.5 block w-fit text-xs tabular-nums text-[var(--text-muted)]"
+                >
+                  {toArabicDigits(viewingAppointment.client.mobile_number)}
+                </p>
+              )}
+            </div>
+
+            {/* Staff & Final Price 2-column grid */}
+            <div className="grid grid-cols-2 gap-4 border-y border-stone-200 py-3">
+              <div className="space-y-0.5">
+                <p className="text-[11px] text-[var(--text-muted)]">الموظف</p>
+                <p className="text-sm font-semibold text-[var(--text-primary)]">
+                  {viewingAppointment.staff?.full_name}
+                </p>
+              </div>
+              <div className="space-y-0.5">
+                <p className="text-[11px] text-[var(--text-muted)]">السعر النهائي</p>
+                <p className="flex items-baseline gap-1 text-sm font-semibold tabular-nums text-[var(--bronze)]">
+                  <CurrencyText
+                    amount={viewingAppointment.final_price}
+                    symbol={settings.currency_symbol}
+                  />
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-[var(--text-muted)]">الخدمات</p>
+              <div className="flex flex-wrap gap-1.5">
+                {viewingAppointment.services.map((s) => (
+                  <Badge key={s.id} variant="default">
+                    {s.service_name_snapshot}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+
+            {viewingAppointment.notes && (
+              <div className="rounded-[8px] border border-[var(--border)] bg-[var(--surface-secondary)]/40 p-2.5 text-xs text-[var(--text-primary)]">
+                <span className="font-medium text-[var(--text-muted)]">ملاحظات: </span>
+                {viewingAppointment.notes}
+              </div>
+            )}
+
+            {isAdmin && (
+              <div className="space-y-3 border-t border-[var(--border)] pt-3">
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                    تغيير الحالة
+                  </p>
+                  <div className="grid grid-cols-4 gap-1 rounded-[8px] border border-[var(--border)] bg-[var(--surface-secondary)] p-1">
+                    {(
+                      [
+                        { status: "scheduled", label: "مجدول" },
+                        { status: "completed", label: "مكتمل" },
+                        { status: "no_show", label: "عدم حضور" },
+                        { status: "cancelled", label: "إلغاء" },
+                      ] as const
+                    ).map((item) => {
+                      const active = viewingAppointment.status === item.status;
+                      return (
+                        <button
+                          key={item.status}
+                          type="button"
+                          disabled={updatingStatus !== null || active}
+                          onClick={async () => {
+                            setUpdatingStatus(item.status);
+                            try {
+                              const res = await fetch(
+                                `/api/appointments/${viewingAppointment.id}`,
+                                {
+                                  method: "PATCH",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ status: item.status }),
+                                }
+                              );
+                              const data = await res.json();
+                              if (res.ok && data.appointment) {
+                                setViewingAppointment(data.appointment);
+                                void fetchCalendarData();
+                              }
+                            } finally {
+                              setUpdatingStatus(null);
+                            }
+                          }}
+                          className={cn(
+                            "min-h-8 cursor-pointer rounded-[6px] px-2 py-1 text-xs transition-colors duration-150 disabled:cursor-default",
+                            active
+                              ? "bg-[var(--surface)] font-semibold text-[var(--bronze)] shadow-xs"
+                              : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                          )}
+                        >
+                          {item.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {confirmDeleteOpen ? (
+                  <div className="flex flex-wrap items-center gap-2 rounded-[8px] border border-[var(--danger)]/35 bg-[var(--danger-soft)] p-3">
+                    <HoldToConfirmButton
+                      durationMs={5000}
+                      loading={deletingAppt}
+                      onConfirm={async () => {
+                        setDeletingAppt(true);
+                        try {
+                          const res = await fetch(
+                            `/api/appointments/${viewingAppointment.id}`,
+                            { method: "DELETE" }
+                          );
+                          if (res.ok) {
+                            setViewingAppointment(null);
+                            setConfirmDeleteOpen(false);
+                            void fetchCalendarData();
+                          }
+                        } finally {
+                          setDeletingAppt(false);
+                        }
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setConfirmDeleteOpen(false)}
+                    >
+                      إلغاء
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <Link
+                      to={`/appointments/${viewingAppointment.id}/edit`}
+                      className="inline-flex min-h-9 items-center rounded-[8px] bg-[var(--primary-hover)] px-4 py-1.5 text-xs font-medium text-white transition-colors duration-150 hover:bg-[var(--bronze)]"
+                    >
+                      تعديل الموعد
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteOpen(true)}
+                      className="inline-flex min-h-9 cursor-pointer items-center rounded-[8px] px-3 py-1.5 text-xs font-medium text-red-700 transition-colors duration-150 hover:bg-red-50"
+                    >
+                      حذف الموعد
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </Dialog>
     </div>
   );
 }

@@ -465,7 +465,7 @@ export function AppointmentForm({
               onCancel={() => navigate("/")}
             />
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <form onSubmit={handleSubmit} noValidate className="space-y-6">
               {/* Section 1: Client Info */}
               <section className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
