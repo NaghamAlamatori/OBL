@@ -2,6 +2,7 @@ import * as React from "react";
 import { Link } from "react-router-dom";
 import {
   AlertCircle,
+  Eye,
   Loader2,
   Mail,
   Phone,
@@ -294,9 +295,11 @@ export function ClientsDirectory({ initialClients }: ClientsDirectoryProps) {
                         <td className="px-4 py-3 text-end">
                           <Link
                             to={`/clients/${client.id}`}
-                            className="inline-flex min-h-8 items-center rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-1 text-xs font-medium text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--surface-secondary)]"
+                            title="عرض الملف"
+                            aria-label={`عرض ملف ${client.full_name}`}
+                            className="inline-flex size-8 items-center justify-center rounded-[6px] text-stone-500 transition-colors duration-150 hover:bg-[var(--surface-secondary)] hover:text-[var(--text-primary)]"
                           >
-                            عرض الملف
+                            <Eye className="size-4" />
                           </Link>
                         </td>
                       </tr>

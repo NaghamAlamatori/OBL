@@ -769,10 +769,10 @@ export function SalonCalendarDashboard({
                   );
                 })}
 
-              <Badge variant="neutral" className="py-1 text-[11px]">
-                <span className="size-2 rounded-full bg-[var(--text-secondary)]" />
+              <span className="inline-flex min-h-9 items-center gap-2 rounded-[6px] border border-[var(--off-day)] bg-[var(--off-day-surface)] px-3 py-1.5 text-xs font-normal text-[var(--text-muted)]">
+                <span className="size-2.5 shrink-0 rounded-full bg-[var(--text-secondary)]" />
                 <span>يوم عطلة</span>
-              </Badge>
+              </span>
             </div>
 
             <div className="relative w-full lg:w-64">

@@ -2,13 +2,12 @@ import * as React from "react";
 import { Link } from "react-router-dom";
 import {
   Edit,
+  Eye,
   Loader2,
   Mail,
   Phone,
   Plus,
   Trash2,
-  UserCheck,
-  UserX,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { HoldToConfirmButton } from "@/components/ui/HoldToConfirmButton";
@@ -256,46 +255,69 @@ export function StaffDirectory({ initialStaff }: { initialStaff: Staff[] }) {
                           )}
                         </td>
                         <td className="px-4 py-3">
-                          <Badge
-                            variant={member.is_active ? "success" : "neutral"}
-                          >
-                            {member.is_active ? "نشط" : "غير نشط"}
-                          </Badge>
-                        </td>
-                        <td className="px-4 py-3 text-end">
-                          <div className="inline-flex items-center gap-1.5">
-                            <Link
-                              to={`/staff/${member.id}`}
-                              className="inline-flex min-h-8 items-center rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-1 text-xs font-medium text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--surface-secondary)]"
-                            >
-                              الملف
-                            </Link>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              onClick={() => openEditModal(member)}
-                            >
-                              <Edit className="size-3.5 text-[var(--primary)]" />
-                              <span>تعديل</span>
-                            </Button>
+                          <div className="inline-flex items-center gap-2">
                             <button
                               type="button"
+                              role="switch"
+                              aria-checked={member.is_active}
                               disabled={togglingId === member.id}
                               onClick={() => handleToggleActive(member)}
-                              title={member.is_active ? "إيقاف الموظف" : "تفعيل الموظف"}
+                              title={
+                                member.is_active
+                                  ? "انقر لإيقاف الموظف"
+                                  : "انقر لتفعيل الموظف"
+                              }
                               aria-label={
                                 member.is_active
                                   ? `إيقاف ${member.full_name}`
                                   : `تفعيل ${member.full_name}`
                               }
-                              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-[6px] text-stone-500 transition-colors duration-150 hover:bg-[var(--surface-secondary)] hover:text-[var(--text-primary)] disabled:opacity-50"
-                            >
-                              {member.is_active ? (
-                                <UserX className="size-4" />
-                              ) : (
-                                <UserCheck className="size-4 text-[var(--success-ink)]" />
+                              className={cn(
+                                "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] disabled:opacity-50",
+                                member.is_active
+                                  ? "border-[var(--success)] bg-[var(--success)]"
+                                  : "border-[var(--border-strong)] bg-[var(--surface-secondary)]"
                               )}
+                            >
+                              <span
+                                className={cn(
+                                  "pointer-events-none inline-block size-4 rounded-full bg-white shadow-xs transition-transform duration-150",
+                                  member.is_active
+                                    ? "-translate-x-6"
+                                    : "-translate-x-1"
+                                )}
+                              />
+                            </button>
+                            <span
+                              className={cn(
+                                "text-xs font-medium",
+                                member.is_active
+                                  ? "text-[var(--success-ink)]"
+                                  : "text-[var(--text-muted)]"
+                              )}
+                            >
+                              {member.is_active ? "نشط" : "غير نشط"}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-end">
+                          <div className="inline-flex items-center gap-1">
+                            <Link
+                              to={`/staff/${member.id}`}
+                              title="عرض الملف"
+                              aria-label={`عرض ملف ${member.full_name}`}
+                              className="inline-flex size-8 items-center justify-center rounded-[6px] text-stone-500 transition-colors duration-150 hover:bg-[var(--surface-secondary)] hover:text-[var(--text-primary)]"
+                            >
+                              <Eye className="size-4" />
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(member)}
+                              title="تعديل"
+                              aria-label={`تعديل ${member.full_name}`}
+                              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-[6px] text-stone-500 transition-colors duration-150 hover:bg-[var(--surface-secondary)] hover:text-[var(--bronze)]"
+                            >
+                              <Edit className="size-4" />
                             </button>
                             <button
                               type="button"

@@ -250,16 +250,16 @@ export function ServicesDirectory({
                           {toArabicDigits(svc.duration_minutes)} دقيقة
                         </td>
                         <td className="px-4 py-3 text-end">
-                          <div className="inline-flex items-center gap-1.5">
-                            <Button
+                          <div className="inline-flex items-center gap-1">
+                            <button
                               type="button"
-                              size="sm"
-                              variant="outline"
                               onClick={() => openEditModal(svc)}
+                              title="تعديل"
+                              aria-label={`تعديل ${svc.name}`}
+                              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-[6px] text-stone-500 transition-colors duration-150 hover:bg-[var(--surface-secondary)] hover:text-[var(--bronze)]"
                             >
-                              <Edit className="size-3.5 text-[var(--primary)]" />
-                              <span>تعديل</span>
-                            </Button>
+                              <Edit className="size-4" />
+                            </button>
                             <button
                               type="button"
                               disabled={togglingId === svc.id}

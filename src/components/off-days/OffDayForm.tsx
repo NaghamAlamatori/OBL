@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { AlertTriangle, CalendarOff, Loader2, Trash2 } from "lucide-react";
+import { AlertTriangle, CalendarDays, CalendarOff, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { HoldToConfirmButton } from "@/components/ui/HoldToConfirmButton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -177,25 +177,35 @@ export function OffDayForm({
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="offday-start">تاريخ البداية *</Label>
-          <Input
-            id="offday-start"
-            type="date"
-            required
-            value={startDate}
-            onChange={(e) => handleStartDateChange(e.target.value)}
-          />
+          <div className="relative flex min-h-[42px] w-full items-center justify-between rounded-[8px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 py-2 text-sm tabular-nums text-[var(--text-primary)] focus-within:border-[var(--primary)] focus-within:ring-2 focus-within:ring-[var(--primary)]/25">
+            <span className="bidi-ltr">{toArabicDigits(startDate)}</span>
+            <CalendarDays className="size-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+            <input
+              id="offday-start"
+              type="date"
+              required
+              value={startDate}
+              onChange={(e) => handleStartDateChange(e.target.value)}
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            />
+          </div>
         </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="offday-end">تاريخ النهاية *</Label>
-          <Input
-            id="offday-end"
-            type="date"
-            required
-            min={startDate}
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-          />
+          <div className="relative flex min-h-[42px] w-full items-center justify-between rounded-[8px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 py-2 text-sm tabular-nums text-[var(--text-primary)] focus-within:border-[var(--primary)] focus-within:ring-2 focus-within:ring-[var(--primary)]/25">
+            <span className="bidi-ltr">{toArabicDigits(endDate)}</span>
+            <CalendarDays className="size-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+            <input
+              id="offday-end"
+              type="date"
+              required
+              min={startDate}
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            />
+          </div>
         </div>
       </div>
 
