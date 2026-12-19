@@ -6,6 +6,7 @@ import {
   Loader2,
   Palette,
   Save,
+  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -44,6 +45,20 @@ export function SettingsView({
   const [staffList, setStaffList] = React.useState<Staff[]>(initialStaff);
   const [savingSettings, setSavingSettings] = React.useState(false);
   const [savingStaffId, setSavingStaffId] = React.useState<string | null>(null);
+  const [totpEnabled, setTotpEnabled] = React.useState<boolean>(false);
+  const [totpSecret, setTotpSecret] = React.useState<string | null>(null);
+  const [totpCode, setTotpCode] = React.useState("");
+  const [totpLoading, setTotpLoading] = React.useState(false);
+  const [totpMsg, setTotpMsg] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    fetch("/api/auth/2fa/status", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (typeof d.enabled === "boolean") setTotpEnabled(d.enabled);
+      })
+      .catch(() => {});
+  }, []);
   const [successMsg, setSuccessMsg] = React.useState<string | null>(null);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
 
@@ -298,6 +313,140 @@ export function SettingsView({
                 <Download className="size-4 text-[var(--primary)]" />
                 <span>تصدير كامل البيانات (JSON)</span>
               </a>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <ShieldCheck className="size-4 text-gold" />
+                <span>المصادقة الثنائية (2FA) لحساب المدير</span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-xs">
+              {totpEnabled ? (
+                <div className="space-y-3">
+                  <p className="rounded-[8px] border border-[var(--success)]/35 bg-[var(--success-soft)] px-3 py-2 font-medium text-[var(--success-ink)]">
+                    المصادقة الثنائية مفعّلة لحساب المدير.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    disabled={totpLoading}
+                    onClick={async () => {
+                      setTotpLoading(true);
+                      setTotpMsg(null);
+                      try {
+                        const res = await fetch("/api/auth/2fa/disable", {
+                          method: "POST",
+                        });
+                        if (res.ok) {
+                          setTotpEnabled(false);
+                          setTotpSecret(null);
+                          setTotpCode("");
+                          setTotpMsg("تم تعطيل المصادقة الثنائية.");
+                        }
+                      } finally {
+                        setTotpLoading(false);
+                      }
+                    }}
+                  >
+                    تعطيل 2FA
+                  </Button>
+                </div>
+              ) : totpSecret ? (
+                <div className="space-y-3">
+                  <p className="text-[var(--text-muted)]">
+                    أضيفي هذا المفتاح في تطبيق المصادقة (مثل Google Authenticator) ثم أدخلي الرمز المكوّن من 6 أرقام:
+                  </p>
+                  <div className="rounded-[8px] border border-[var(--border)] bg-[var(--surface-secondary)] p-2.5 text-center font-mono text-xs font-semibold tracking-widest text-[var(--text-primary)] select-all">
+                    {totpSecret}
+                  </div>
+                  <Input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={totpCode}
+                    onChange={(e) => setTotpCode(e.target.value)}
+                    placeholder="أدخلي الرمز (6 أرقام)"
+                  />
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={totpLoading}
+                      onClick={async () => {
+                        setTotpLoading(true);
+                        setTotpMsg(null);
+                        try {
+                          const res = await fetch("/api/auth/2fa/enable", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ code: totpCode }),
+                          });
+                          const data = await res.json();
+                          if (res.ok && data.enabled) {
+                            setTotpEnabled(true);
+                            setTotpSecret(null);
+                            setTotpCode("");
+                            setTotpMsg("تم تفعيل المصادقة الثنائية بنجاح.");
+                          } else {
+                            setTotpMsg(data.error ?? "رمز غير صحيح.");
+                          }
+                        } finally {
+                          setTotpLoading(false);
+                        }
+                      }}
+                    >
+                      تفعيل وتأكيد
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setTotpSecret(null);
+                        setTotpCode("");
+                      }}
+                    >
+                      إلغاء
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <p className="text-[var(--text-muted)]">
+                    تضيف طبقة حماية إضافية عند تسجيل دخول المدير عبر رمز مؤقت من تطبيق المصادقة.
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={totpLoading}
+                    onClick={async () => {
+                      setTotpLoading(true);
+                      setTotpMsg(null);
+                      try {
+                        const res = await fetch("/api/auth/2fa/setup", {
+                          method: "POST",
+                        });
+                        const data = await res.json();
+                        if (res.ok && data.secret) {
+                          setTotpSecret(data.secret);
+                        }
+                      } finally {
+                        setTotpLoading(false);
+                      }
+                    }}
+                  >
+                    إعداد وتفعيل 2FA
+                  </Button>
+                </div>
+              )}
+              {totpMsg && (
+                <p className="font-medium text-[var(--bronze)]">{totpMsg}</p>
+              )}
             </CardContent>
           </Card>
         </div>

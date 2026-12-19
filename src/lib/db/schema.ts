@@ -314,4 +314,25 @@ export function runMigrations(db: DatabaseSync): void {
       `INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?, ?)`
     ).run("20261216_0006_client_admin_notes", now);
   }
+
+  const totpMig = db
+    .prepare("SELECT 1 AS applied FROM schema_migrations WHERE version = ?")
+    .get("20261219_0007_admin_totp") as { applied?: number } | undefined;
+
+  if (!totpMig?.applied) {
+    const cols = db
+      .prepare(`PRAGMA table_info(salon_settings)`)
+      .all() as Array<{ name: string }>;
+    if (!cols.some((c) => c.name === "admin_totp_enabled")) {
+      db.exec(
+        `ALTER TABLE salon_settings ADD COLUMN admin_totp_enabled INTEGER NOT NULL DEFAULT 0;`
+      );
+    }
+    if (!cols.some((c) => c.name === "admin_totp_secret")) {
+      db.exec(`ALTER TABLE salon_settings ADD COLUMN admin_totp_secret TEXT;`);
+    }
+    db.prepare(
+      `INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?, ?)`
+    ).run("20261219_0007_admin_totp", now);
+  }
 }

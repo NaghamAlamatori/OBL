@@ -17,11 +17,11 @@ export function OliverLogo({ compact = false, className }: OliverLogoProps) {
         )}
         aria-label="OLIVER BEAUTY LOUNGE — الصفحة الرئيسية"
       >
-        <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-[var(--border-strong)] bg-[var(--primary-soft)]">
+        <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden">
           <img
             src="/images/oliver-logo.jpg"
             alt="شعار OLIVER BEAUTY LOUNGE"
-            className="size-full object-cover object-center"
+            className="size-full object-contain object-center"
           />
         </span>
         <span className="font-brand flex flex-col leading-none" dir="ltr">
@@ -45,11 +45,11 @@ export function OliverLogo({ compact = false, className }: OliverLogoProps) {
       )}
       aria-label="OLIVER BEAUTY LOUNGE — الصفحة الرئيسية"
     >
-      <div className="mb-2 flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-[var(--border-strong)] bg-[var(--primary-soft)] transition-colors duration-150 group-hover:border-[var(--primary)]">
+      <div className="mb-2 flex size-12 shrink-0 items-center justify-center overflow-hidden">
         <img
           src="/images/oliver-logo.jpg"
           alt="شعار OLIVER BEAUTY LOUNGE"
-          className="size-full object-cover object-center"
+          className="size-full object-contain object-center"
         />
       </div>
       <div className="font-brand flex flex-col items-center leading-none" dir="ltr">

@@ -40,8 +40,8 @@ export function seedInitialSalonDataIfEmpty(db: DatabaseSync): void {
       {
         id: "11111111-1111-4111-8111-111111111101",
         full_name: "سارة العتيبي",
-        mobile_number: "0551001001",
-        email: "sara@oliverlounge.sa",
+        mobile_number: "0933100101",
+        email: "sara@oliverlounge.sy",
         calendar_color: "#8FA8BD",
         date_of_joining: "2024-02-01",
         notes: "تخصص قص وتسريحات",
@@ -49,8 +49,8 @@ export function seedInitialSalonDataIfEmpty(db: DatabaseSync): void {
       {
         id: "11111111-1111-4111-8111-111111111102",
         full_name: "نور القحطاني",
-        mobile_number: "0551001002",
-        email: "noor@oliverlounge.sa",
+        mobile_number: "0933100102",
+        email: "noor@oliverlounge.sy",
         calendar_color: "#C98791",
         date_of_joining: "2024-05-15",
         notes: "تخصص صبغات وهايلايت",
@@ -58,8 +58,8 @@ export function seedInitialSalonDataIfEmpty(db: DatabaseSync): void {
       {
         id: "11111111-1111-4111-8111-111111111103",
         full_name: "جنى الدوسري",
-        mobile_number: "0551001003",
-        email: "jana@oliverlounge.sa",
+        mobile_number: "0933100103",
+        email: "jana@oliverlounge.sy",
         calendar_color: "#91A77C",
         date_of_joining: "2025-01-10",
         notes: "تخصص علاجات الشعر والكيراتين",
@@ -67,8 +67,8 @@ export function seedInitialSalonDataIfEmpty(db: DatabaseSync): void {
       {
         id: "11111111-1111-4111-8111-111111111104",
         full_name: "ريم السبيعي",
-        mobile_number: "0551001004",
-        email: "reem@oliverlounge.sa",
+        mobile_number: "0933100104",
+        email: "reem@oliverlounge.sy",
         calendar_color: "#D49B70",
         date_of_joining: "2025-04-01",
         notes: "تخصص العناية بالأظافر والسبا",

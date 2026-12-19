@@ -5,12 +5,21 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { ZodError } from "zod";
 import {
   canReceptionAccess,
+  checkLoginLockout,
+  clearFailedLogin,
   clearSessionCookie,
   createSessionToken,
   getSessionUser,
+  recordFailedLogin,
   setSessionCookie,
   verifyCredentials,
 } from "./auth.ts";
+import {
+  buildOtpAuthUri,
+  generateTotpSecret,
+  verifyTotpCode,
+} from "./totp.ts";
+import { getDb } from "@/lib/db";
 import { subscribeSalonChanges } from "@/lib/events/realtime";
 import {
   checkAppointmentAvailability,
@@ -134,17 +143,62 @@ export async function handleApiRequest(
       const body = (await readJsonBody(req)) as {
         username?: string;
         password?: string;
+        totpCode?: string;
       };
+      const normalizedUsername = (body.username ?? "").trim().toLowerCase();
+      const clientIp =
+        (req.headers["x-forwarded-for"] as string | undefined)?.split(",")[0]?.trim() ||
+        req.socket.remoteAddress ||
+        "local";
+      const lockKey = `${normalizedUsername}:${clientIp}`;
+
+      const lockout = checkLoginLockout(lockKey);
+      if (lockout.locked) {
+        const mins = Math.ceil(lockout.remainingSeconds / 60);
+        sendJson(res, 429, {
+          error: `تم حظر تسجيل الدخول مؤقتاً لكثرة المحاولات الخاطئة. يرجى المحاولة بعد ${mins} دقيقة.`,
+        });
+        return true;
+      }
+
       const user = verifyCredentials(
         body.username ?? "",
         body.password ?? ""
       );
       if (!user) {
+        recordFailedLogin(lockKey);
         sendJson(res, 401, {
           error: "اسم المستخدم أو كلمة المرور غير صحيحة.",
         });
         return true;
       }
+
+      if (user.role === "admin") {
+        const db = getDb();
+        const row = db
+          .prepare(
+            "SELECT admin_totp_enabled, admin_totp_secret FROM salon_settings WHERE id = 1"
+          )
+          .get() as
+          | { admin_totp_enabled?: number; admin_totp_secret?: string | null }
+          | undefined;
+
+        if (row?.admin_totp_enabled === 1 && row.admin_totp_secret) {
+          if (!body.totpCode?.trim()) {
+            sendJson(res, 200, { requires2fa: true });
+            return true;
+          }
+          if (!verifyTotpCode(row.admin_totp_secret, body.totpCode)) {
+            recordFailedLogin(lockKey);
+            sendJson(res, 401, {
+              error: "رمز التحقق الثنائي (2FA) غير صحيح.",
+            });
+            return true;
+          }
+        }
+      }
+
+      clearFailedLogin(lockKey);
       const token = createSessionToken(user);
       setSessionCookie(res, token);
       sendJson(res, 200, { user });
@@ -174,6 +228,11 @@ export async function handleApiRequest(
       return true;
     }
 
+    // Sliding 1-hour inactivity session renewal
+    if (pathname !== "/api/events") {
+      setSessionCookie(res, createSessionToken(sessionUser));
+    }
+
     if (
       sessionUser.role === "reception" &&
       !canReceptionAccess(pathname, method)
@@ -181,6 +240,57 @@ export async function handleApiRequest(
       sendJson(res, 403, {
         error: "ليس لديك صلاحية للقيام بهذا الإجراء.",
       });
+      return true;
+    }
+
+    // 0b. Admin 2FA Management
+    if (pathname === "/api/auth/2fa/status" && method === "GET") {
+      const db = getDb();
+      const row = db
+        .prepare("SELECT admin_totp_enabled FROM salon_settings WHERE id = 1")
+        .get() as { admin_totp_enabled?: number } | undefined;
+      sendJson(res, 200, { enabled: row?.admin_totp_enabled === 1 });
+      return true;
+    }
+
+    if (pathname === "/api/auth/2fa/setup" && method === "POST") {
+      const secret = generateTotpSecret();
+      const otpauthUri = buildOtpAuthUri(secret, "admin", "OLIVER BEAUTY LOUNGE");
+      const db = getDb();
+      db.prepare(
+        "UPDATE salon_settings SET admin_totp_secret = ?, updated_at = ? WHERE id = 1"
+      ).run(secret, new Date().toISOString());
+      sendJson(res, 200, { secret, otpauthUri });
+      return true;
+    }
+
+    if (pathname === "/api/auth/2fa/enable" && method === "POST") {
+      const body = (await readJsonBody(req)) as { code?: string };
+      const db = getDb();
+      const row = db
+        .prepare("SELECT admin_totp_secret FROM salon_settings WHERE id = 1")
+        .get() as { admin_totp_secret?: string | null } | undefined;
+      if (!row?.admin_totp_secret) {
+        sendJson(res, 400, { error: "يرجى إنشاء مفتاح التحقق أولاً." });
+        return true;
+      }
+      if (!verifyTotpCode(row.admin_totp_secret, body.code ?? "")) {
+        sendJson(res, 400, { error: "رمز التحقق غير صحيح." });
+        return true;
+      }
+      db.prepare(
+        "UPDATE salon_settings SET admin_totp_enabled = 1, updated_at = ? WHERE id = 1"
+      ).run(new Date().toISOString());
+      sendJson(res, 200, { enabled: true });
+      return true;
+    }
+
+    if (pathname === "/api/auth/2fa/disable" && method === "POST") {
+      const db = getDb();
+      db.prepare(
+        "UPDATE salon_settings SET admin_totp_enabled = 0, admin_totp_secret = NULL, updated_at = ? WHERE id = 1"
+      ).run(new Date().toISOString());
+      sendJson(res, 200, { enabled: false });
       return true;
     }
 

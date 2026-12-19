@@ -128,9 +128,9 @@ export function ReportsDashboard({
             </a>
             <a
               href={`/api/reports/export?${exportParams}&format=excel`}
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-[8px] bg-[var(--primary-hover)] px-4 py-2 text-xs font-medium text-white transition-colors duration-150 hover:bg-[var(--bronze)] sm:text-sm"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-[8px] border border-[var(--border-strong)] bg-[var(--surface)] px-4 py-2 text-xs font-medium text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--surface-secondary)] sm:text-sm"
             >
-              <FileSpreadsheet className="size-4" />
+              <FileSpreadsheet className="size-4 text-[var(--primary)]" />
               <span>تصدير Excel</span>
             </a>
           </>
@@ -216,6 +216,7 @@ export function ReportsDashboard({
                 id="report-staff"
                 value={staffId}
                 onChange={(e) => handleStaffChange(e.target.value)}
+                className="px-3"
               >
                 <option value="">جميع الموظفين</option>
                 {staff.map((m) => (
@@ -310,11 +311,11 @@ export function ReportsDashboard({
                 لا توجد خدمات مسجلة في هذه الفترة.
               </p>
             ) : (
-              <div className="divide-y divide-[var(--border)] rounded-[10px] border border-[var(--border)]">
+              <div className="divide-y divide-[var(--border)]">
                 {summary.topServices.map((item) => (
                   <div
                     key={item.service_name}
-                    className="flex items-center justify-between gap-3 px-4 py-3 text-sm transition-colors duration-150 hover:bg-[var(--background)]/50"
+                    className="flex items-center justify-between gap-3 py-3 text-sm transition-colors duration-150 hover:bg-[var(--background)]/40"
                   >
                     <div>
                       <p className="font-medium text-[var(--text-primary)]">
@@ -351,11 +352,11 @@ export function ReportsDashboard({
                 لا توجد بيانات موظفين في هذه الفترة.
               </p>
             ) : (
-              <div className="divide-y divide-[var(--border)] rounded-[10px] border border-[var(--border)]">
+              <div className="divide-y divide-[var(--border)]">
                 {summary.staffBreakdown.map((item) => (
                   <div
                     key={item.staff_id}
-                    className="flex flex-col gap-2 px-4 py-3 text-sm transition-colors duration-150 hover:bg-[var(--background)]/50 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-2 py-3 text-sm transition-colors duration-150 hover:bg-[var(--background)]/40 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">

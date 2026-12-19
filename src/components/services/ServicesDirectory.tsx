@@ -260,38 +260,36 @@ export function ServicesDirectory({
                               <Edit className="size-3.5 text-[var(--primary)]" />
                               <span>تعديل</span>
                             </Button>
-                            <Button
+                            <button
                               type="button"
-                              size="sm"
-                              variant="secondary"
                               disabled={togglingId === svc.id}
                               onClick={() => handleToggleActive(svc)}
+                              title={svc.is_active ? "أرشفة الخدمة" : "تفعيل الخدمة"}
+                              aria-label={
+                                svc.is_active
+                                  ? `أرشفة ${svc.name}`
+                                  : `تفعيل ${svc.name}`
+                              }
+                              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-[6px] text-stone-500 transition-colors duration-150 hover:bg-[var(--surface-secondary)] hover:text-[var(--text-primary)] disabled:opacity-50"
                             >
                               {svc.is_active ? (
-                                <>
-                                  <Archive className="size-3.5 text-[var(--text-muted)]" />
-                                  <span>أرشفة</span>
-                                </>
+                                <Archive className="size-4" />
                               ) : (
-                                <>
-                                  <ArchiveRestore className="size-3.5 text-[var(--success-ink)]" />
-                                  <span>تفعيل</span>
-                                </>
+                                <ArchiveRestore className="size-4 text-[var(--success-ink)]" />
                               )}
-                            </Button>
-                            <Button
+                            </button>
+                            <button
                               type="button"
-                              size="sm"
-                              variant="destructive"
                               onClick={() => {
                                 setDeleteError(null);
                                 setDeleteTarget(svc);
                               }}
+                              title="حذف الخدمة"
                               aria-label={`حذف ${svc.name}`}
+                              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-[6px] text-stone-500 transition-colors duration-150 hover:bg-[var(--danger-soft)] hover:text-red-600"
                             >
-                              <Trash2 className="size-3.5" />
-                              <span>حذف</span>
-                            </Button>
+                              <Trash2 className="size-4" />
+                            </button>
                           </div>
                         </td>
                       </tr>

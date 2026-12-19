@@ -10,7 +10,48 @@ export interface AuthUser {
 }
 
 const SESSION_COOKIE_NAME = "oliver_session";
-const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const SESSION_TTL_MS = 60 * 60 * 1000; // 1 hour inactivity timeout
+const MAX_FAILED_LOGIN_ATTEMPTS = 5;
+const LOGIN_LOCKOUT_MS = 5 * 60 * 1000; // 5 minutes
+
+const failedLoginAttempts = new Map<
+  string,
+  { count: number; lockedUntil: number }
+>();
+
+export function checkLoginLockout(key: string): {
+  locked: boolean;
+  remainingSeconds: number;
+} {
+  const entry = failedLoginAttempts.get(key);
+  if (!entry) return { locked: false, remainingSeconds: 0 };
+  if (entry.lockedUntil > Date.now()) {
+    return {
+      locked: true,
+      remainingSeconds: Math.ceil((entry.lockedUntil - Date.now()) / 1000),
+    };
+  }
+  if (entry.lockedUntil !== 0 && entry.lockedUntil <= Date.now()) {
+    failedLoginAttempts.delete(key);
+  }
+  return { locked: false, remainingSeconds: 0 };
+}
+
+export function recordFailedLogin(key: string): void {
+  const current = failedLoginAttempts.get(key) ?? { count: 0, lockedUntil: 0 };
+  const nextCount = current.count + 1;
+  failedLoginAttempts.set(key, {
+    count: nextCount,
+    lockedUntil:
+      nextCount >= MAX_FAILED_LOGIN_ATTEMPTS
+        ? Date.now() + LOGIN_LOCKOUT_MS
+        : 0,
+  });
+}
+
+export function clearFailedLogin(key: string): void {
+  failedLoginAttempts.delete(key);
+}
 
 function getSessionSecret(): string {
   return (
@@ -19,34 +60,47 @@ function getSessionSecret(): string {
   );
 }
 
-function getUsers(): Array<AuthUser & { password: string }> {
-  return [
-    {
-      username: "admin",
-      password: process.env.OLIVER_ADMIN_PASSWORD || "admin123",
-      role: "admin",
-      displayName: "مدير النظام",
-    },
-    {
-      username: "reception",
-      password: process.env.OLIVER_RECEPTION_PASSWORD || "reception123",
-      role: "reception",
-      displayName: "الاستقبال",
-    },
-  ];
+function hashPassword(password: string, salt?: string): string {
+  const s = salt ?? crypto.randomBytes(16).toString("hex");
+  const derived = crypto.scryptSync(password, s, 64).toString("hex");
+  return `${s}:${derived}`;
 }
+
+function verifyPasswordHash(password: string, storedHash: string): boolean {
+  const [salt, expectedHex] = storedHash.split(":");
+  if (!salt || !expectedHex) return false;
+  const derived = crypto.scryptSync(password, salt, 64);
+  const expected = Buffer.from(expectedHex, "hex");
+  if (derived.length !== expected.length) return false;
+  return crypto.timingSafeEqual(derived, expected);
+}
+
+const USER_RECORDS: Array<AuthUser & { passwordHash: string }> = [
+  {
+    username: "admin",
+    passwordHash: hashPassword(process.env.OLIVER_ADMIN_PASSWORD || "admin123"),
+    role: "admin",
+    displayName: "مدير النظام",
+  },
+  {
+    username: "reception",
+    passwordHash: hashPassword(
+      process.env.OLIVER_RECEPTION_PASSWORD || "reception123"
+    ),
+    role: "reception",
+    displayName: "الاستقبال",
+  },
+];
 
 export function verifyCredentials(
   username: string,
   password: string
 ): AuthUser | null {
   const normalized = username.trim().toLowerCase();
-  const match = getUsers().find((u) => u.username === normalized);
+  const match = USER_RECORDS.find((u) => u.username === normalized);
   if (!match) return null;
 
-  const a = Buffer.from(password, "utf8");
-  const b = Buffer.from(match.password, "utf8");
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+  if (!verifyPasswordHash(password, match.passwordHash)) {
     return null;
   }
 
@@ -130,9 +184,11 @@ export function getSessionUser(req: IncomingMessage): AuthUser | null {
 
 export function setSessionCookie(res: ServerResponse, token: string): void {
   const maxAge = Math.floor(SESSION_TTL_MS / 1000);
+  const secureFlag =
+    process.env.NODE_ENV === "production" ? "; Secure" : "";
   res.setHeader(
     "Set-Cookie",
-    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}`
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${secureFlag}`
   );
 }
 

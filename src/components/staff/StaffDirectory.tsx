@@ -218,11 +218,15 @@ export function StaffDirectory({ initialStaff }: { initialStaff: Staff[] }) {
                         <td className="px-4 py-3">
                           <span className="inline-flex items-center gap-2 text-xs text-[var(--text-muted)]">
                             <span
-                              className="size-3.5 rounded-[4px] border border-black/10"
+                              className="size-4 rounded-full border border-black/10"
                               style={{ backgroundColor: member.calendar_color }}
                             />
-                            <span className="bidi-ltr font-mono text-[11px]">
-                              {member.calendar_color}
+                            <span>
+                              {STAFF_CALENDAR_COLOR_PRESETS.find(
+                                (p) =>
+                                  p.hex.toUpperCase() ===
+                                  member.calendar_color.toUpperCase()
+                              )?.name ?? "لون مخصص"}
                             </span>
                           </span>
                         </td>
@@ -275,38 +279,36 @@ export function StaffDirectory({ initialStaff }: { initialStaff: Staff[] }) {
                               <Edit className="size-3.5 text-[var(--primary)]" />
                               <span>تعديل</span>
                             </Button>
-                            <Button
+                            <button
                               type="button"
-                              size="sm"
-                              variant="secondary"
                               disabled={togglingId === member.id}
                               onClick={() => handleToggleActive(member)}
+                              title={member.is_active ? "إيقاف الموظف" : "تفعيل الموظف"}
+                              aria-label={
+                                member.is_active
+                                  ? `إيقاف ${member.full_name}`
+                                  : `تفعيل ${member.full_name}`
+                              }
+                              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-[6px] text-stone-500 transition-colors duration-150 hover:bg-[var(--surface-secondary)] hover:text-[var(--text-primary)] disabled:opacity-50"
                             >
                               {member.is_active ? (
-                                <>
-                                  <UserX className="size-3.5 text-[var(--text-muted)]" />
-                                  <span>إيقاف</span>
-                                </>
+                                <UserX className="size-4" />
                               ) : (
-                                <>
-                                  <UserCheck className="size-3.5 text-[var(--success-ink)]" />
-                                  <span>تفعيل</span>
-                                </>
+                                <UserCheck className="size-4 text-[var(--success-ink)]" />
                               )}
-                            </Button>
-                            <Button
+                            </button>
+                            <button
                               type="button"
-                              size="sm"
-                              variant="destructive"
                               onClick={() => {
                                 setDeleteError(null);
                                 setDeleteTarget(member);
                               }}
+                              title="حذف الموظف"
                               aria-label={`حذف ${member.full_name}`}
+                              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-[6px] text-stone-500 transition-colors duration-150 hover:bg-[var(--danger-soft)] hover:text-red-600"
                             >
-                              <Trash2 className="size-3.5" />
-                              <span>حذف</span>
-                            </Button>
+                              <Trash2 className="size-4" />
+                            </button>
                           </div>
                         </td>
                       </tr>

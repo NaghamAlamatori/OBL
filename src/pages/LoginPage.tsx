@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Eye, EyeOff, Loader2, Lock, User } from "lucide-react";
+import { Eye, EyeOff, KeyRound, Loader2, Lock, User } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { OliverLogo } from "@/components/brand/OliverLogo";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,8 @@ export function LoginPage() {
   const [username, setUsername] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [showPassword, setShowPassword] = React.useState(false);
+  const [requires2fa, setRequires2fa] = React.useState(false);
+  const [totpCode, setTotpCode] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
 
@@ -19,8 +21,14 @@ export function LoginPage() {
     e.preventDefault();
     setSubmitting(true);
     setErrorMessage(null);
-    const result = await login(username, password);
-    if (!result.ok) {
+    const result = await login(
+      username,
+      password,
+      requires2fa ? totpCode : undefined
+    );
+    if (result.requires2fa) {
+      setRequires2fa(true);
+    } else if (!result.ok) {
       setErrorMessage(result.error ?? "اسم المستخدم أو كلمة المرور غير صحيحة.");
     }
     setSubmitting(false);
@@ -91,6 +99,29 @@ export function LoginPage() {
                 </button>
               </div>
             </div>
+
+            {requires2fa && (
+              <div className="space-y-1.5">
+                <Label htmlFor="login-totp">رمز التحقق الثنائي (2FA)</Label>
+                <div className="relative">
+                  <KeyRound
+                    className="pointer-events-none absolute top-1/2 start-3.5 size-4 -translate-y-1/2 text-[var(--text-muted)]"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    id="login-totp"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    required
+                    value={totpCode}
+                    onChange={(e) => setTotpCode(e.target.value)}
+                    placeholder="123456"
+                    className="ps-10 tracking-widest"
+                  />
+                </div>
+              </div>
+            )}
 
             {errorMessage && (
               <div

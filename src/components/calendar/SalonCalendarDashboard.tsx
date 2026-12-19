@@ -391,7 +391,7 @@ export function SalonCalendarDashboard({
       const statusBadge = STATUS_BADGE_MAP[appt.status];
 
       return (
-        <div className="flex h-full w-full flex-col justify-start gap-0.5 overflow-hidden px-2.5 py-1.5 text-start leading-snug text-[var(--text-primary)]">
+        <div className="flex h-full w-full flex-col justify-start gap-0.5 overflow-hidden px-2.5 py-2 text-start leading-snug text-[var(--text-primary)]">
           <div className="flex items-center justify-between gap-1">
             <span className="block min-w-0 truncate text-[10px] font-medium tabular-nums text-[var(--text-muted)]">
               <bdi dir="ltr">
@@ -556,8 +556,13 @@ export function SalonCalendarDashboard({
         </Link>
       </div>
 
-      {/* Birthdays Card (Clients & Staff) with Date Selector */}
-      <div className="rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-card)]">
+      {/* Birthdays Card (Clients & Staff) — slim inline strip when empty */}
+      <div
+        className={cn(
+          "rounded-[10px] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-card)]",
+          birthdaysToday.length === 0 ? "px-3.5 py-2" : "px-4 py-3"
+        )}
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Cake
@@ -571,14 +576,14 @@ export function SalonCalendarDashboard({
             <Badge variant="default" className="tabular-nums">
               {formatNumber(birthdaysToday.length)}
             </Badge>
+            {birthdaysToday.length === 0 && (
+              <span className="text-[11px] text-[var(--text-muted)]">
+                — لا توجد أعياد ميلاد
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
-            {birthdaysToday.length === 0 && (
-              <p className="text-xs text-[var(--text-muted)]">
-                لا توجد أعياد ميلاد في هذا التاريخ
-              </p>
-            )}
             <button
               type="button"
               onClick={() => {
@@ -590,9 +595,9 @@ export function SalonCalendarDashboard({
                   input.click();
                 }
               }}
-              className="relative inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-xs font-medium tabular-nums text-[var(--text-primary)] hover:bg-[var(--surface-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+              className="relative inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-[11px] font-medium tabular-nums text-[var(--text-primary)] hover:bg-[var(--surface-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
             >
-              <CalendarDays className="size-3.5 text-[var(--primary)]" aria-hidden="true" />
+              <CalendarDays className="size-3 text-[var(--primary)]" aria-hidden="true" />
               <span className="bidi-ltr">{toArabicDigits(birthdayDate)}</span>
               <input
                 ref={birthdayInputRef}
@@ -669,7 +674,7 @@ export function SalonCalendarDashboard({
               <button
                 type="button"
                 onClick={() => handleNav("today")}
-                className="h-10 cursor-pointer rounded-[8px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-xs font-medium text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--surface-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+                className="h-10 cursor-pointer rounded-[8px] border border-[var(--border-strong)] bg-[var(--surface-secondary)]/70 px-3.5 text-xs font-semibold text-[var(--bronze)] transition-colors duration-150 hover:bg-[var(--primary-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
               >
                 اليوم
               </button>
@@ -972,7 +977,7 @@ export function SalonCalendarDashboard({
                     info.el.style.borderColor = border;
                   }
                   if (accentBar) {
-                    info.el.style.borderInlineStartWidth = "3px";
+                    info.el.style.borderInlineStartWidth = "4px";
                     info.el.style.borderInlineStartColor = accentBar;
                   }
                   info.el.style.borderRadius = "7px";

@@ -27,7 +27,6 @@ function SidebarContent({
   onNavigate?: () => void;
 }) {
   const { pathname } = useLocation();
-  const { staffLegend } = useShellContext();
   const { user, logout } = useAuth();
   const isAdmin = user?.role === "admin";
 
@@ -63,7 +62,7 @@ function SidebarContent({
                 className={cn(
                   "relative flex min-h-10 items-center gap-3 rounded-[6px] px-3 py-2 text-[14px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-1",
                   active
-                    ? "bg-[var(--primary-soft)]/75 font-semibold text-[var(--bronze)]"
+                    ? "bg-[var(--primary-soft)]/75 font-semibold text-[#4A3728]"
                     : "font-normal text-[var(--text-primary)] hover:bg-[var(--surface-secondary)]/75"
                 )}
               >
@@ -78,7 +77,7 @@ function SidebarContent({
                   strokeWidth={1.75}
                   className={cn(
                     "size-[17px] shrink-0",
-                    active ? "text-[var(--bronze)]" : "text-[var(--text-muted)]"
+                    active ? "text-[#4A3728]" : "text-[var(--text-muted)]"
                   )}
                 />
                 <span>{item.label}</span>
@@ -94,7 +93,7 @@ function SidebarContent({
               className={cn(
                 "relative flex min-h-10 items-center gap-3 rounded-[6px] px-3 py-2 text-[14px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-1",
                 offDaysActive
-                  ? "bg-[var(--primary-soft)]/75 font-semibold text-[var(--bronze)]"
+                  ? "bg-[var(--primary-soft)]/75 font-semibold text-[#4A3728]"
                   : "font-normal text-[var(--text-primary)] hover:bg-[var(--surface-secondary)]/75"
               )}
             >
@@ -109,7 +108,7 @@ function SidebarContent({
                 strokeWidth={1.75}
                 className={cn(
                   "size-[17px] shrink-0",
-                  offDaysActive ? "text-[var(--bronze)]" : "text-[var(--text-muted)]"
+                  offDaysActive ? "text-[#4A3728]" : "text-[var(--text-muted)]"
                 )}
               />
               <span>إضافة يوم عطلة</span>
@@ -119,42 +118,6 @@ function SidebarContent({
       </div>
 
       <div className="space-y-3">
-        {isAdmin && staffLegend.length > 0 && (
-          <div className="border-t border-[var(--border)] pt-3.5">
-            <div className="mb-2 flex items-center justify-between gap-2 px-1">
-              <p className="text-xs font-semibold text-[var(--text-primary)]">
-                الموظفون
-              </p>
-              <Link
-                to="/staff"
-                onClick={onNavigate}
-                className="text-[11px] font-medium text-[var(--text-muted)] transition-colors duration-150 hover:text-[var(--bronze)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] rounded-[4px]"
-              >
-                عرض الكل
-              </Link>
-            </div>
-            <ul className="space-y-0.5">
-              {staffLegend
-                .filter((s) => s.is_active)
-                .map((member) => (
-                  <li key={member.id}>
-                    <Link
-                      to={`/staff/${member.id}`}
-                      onClick={onNavigate}
-                      className="flex items-center justify-between gap-2.5 rounded-[6px] px-2 py-1.5 text-xs text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--surface-secondary)]/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
-                    >
-                      <span className="truncate">{member.full_name}</span>
-                      <span
-                        className="size-2.5 shrink-0 rounded-full border border-black/10"
-                        style={{ backgroundColor: member.calendar_color }}
-                        aria-hidden="true"
-                      />
-                    </Link>
-                  </li>
-                ))}
-            </ul>
-          </div>
-        )}
 
         <div className="border-t border-[var(--border)] pt-3">
           <div className="mb-2 flex items-center justify-between px-1 text-xs">

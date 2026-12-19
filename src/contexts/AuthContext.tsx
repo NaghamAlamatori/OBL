@@ -11,7 +11,11 @@ export interface AuthUser {
 interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
-  login: (username: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  login: (
+    username: string,
+    password: string,
+    totpCode?: string
+  ) => Promise<{ ok: boolean; requires2fa?: boolean; error?: string }>;
   logout: () => Promise<void>;
 }
 
@@ -45,29 +49,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const login = React.useCallback(async (username: string, password: string) => {
-    try {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
+  const login = React.useCallback(
+    async (username: string, password: string, totpCode?: string) => {
+      try {
+        const res = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password, totpCode }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          return {
+            ok: false,
+            error: data.error ?? "تعذر تسجيل الدخول.",
+          };
+        }
+        if (data.requires2fa) {
+          return { ok: false, requires2fa: true };
+        }
+        setUser(data.user ?? null);
+        return { ok: true };
+      } catch {
         return {
           ok: false,
-          error: data.error ?? "تعذر تسجيل الدخول.",
+          error: "تعذر الاتصال بالخادم.",
         };
       }
-      setUser(data.user ?? null);
-      return { ok: true };
-    } catch {
-      return {
-        ok: false,
-        error: "تعذر الاتصال بالخادم.",
-      };
-    }
-  }, []);
+    },
+    []
+  );
 
   const logout = React.useCallback(async () => {
     try {
@@ -76,6 +86,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(null);
     }
   }, []);
+
+  // Auto-logout after 1 hour of user inactivity
+  React.useEffect(() => {
+    if (!user) return;
+    const INACTIVITY_MS = 60 * 60 * 1000;
+    let timer: ReturnType<typeof setTimeout>;
+
+    const resetTimer = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        void logout();
+      }, INACTIVITY_MS);
+    };
+
+    const events = [
+      "mousemove",
+      "keydown",
+      "click",
+      "scroll",
+      "touchstart",
+    ] as const;
+    for (const ev of events) {
+      window.addEventListener(ev, resetTimer, { passive: true });
+    }
+    resetTimer();
+
+    return () => {
+      clearTimeout(timer);
+      for (const ev of events) {
+        window.removeEventListener(ev, resetTimer);
+      }
+    };
+  }, [user, logout]);
 
   const value = React.useMemo(
     () => ({ user, loading, login, logout }),
