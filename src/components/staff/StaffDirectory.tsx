@@ -6,10 +6,12 @@ import {
   Mail,
   Phone,
   Plus,
+  Trash2,
   UserCheck,
   UserX,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { HoldToConfirmButton } from "@/components/ui/HoldToConfirmButton";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog } from "@/components/ui/dialog";
@@ -28,6 +30,9 @@ export function StaffDirectory({ initialStaff }: { initialStaff: Staff[] }) {
   const [staffList, setStaffList] = React.useState<Staff[]>(initialStaff);
 
   const [dialogOpen, setDialogOpen] = React.useState(false);
+  const [deleteTarget, setDeleteTarget] = React.useState<Staff | null>(null);
+  const [deleting, setDeleting] = React.useState(false);
+  const [deleteError, setDeleteError] = React.useState<string | null>(null);
   const [editingStaff, setEditingStaff] = React.useState<Staff | null>(null);
 
   const [fullName, setFullName] = React.useState("");
@@ -289,6 +294,19 @@ export function StaffDirectory({ initialStaff }: { initialStaff: Staff[] }) {
                                 </>
                               )}
                             </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="destructive"
+                              onClick={() => {
+                                setDeleteError(null);
+                                setDeleteTarget(member);
+                              }}
+                              aria-label={`حذف ${member.full_name}`}
+                            >
+                              <Trash2 className="size-3.5" />
+                              <span>حذف</span>
+                            </Button>
                           </div>
                         </td>
                       </tr>
@@ -361,6 +379,18 @@ export function StaffDirectory({ initialStaff }: { initialStaff: Staff[] }) {
                       >
                         {member.is_active ? "إيقاف" : "تفعيل"}
                       </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="destructive"
+                        onClick={() => {
+                          setDeleteError(null);
+                          setDeleteTarget(member);
+                        }}
+                      >
+                        <Trash2 className="size-3.5" />
+                        <span>حذف</span>
+                      </Button>
                     </div>
                   </div>
                 ))}
@@ -369,6 +399,76 @@ export function StaffDirectory({ initialStaff }: { initialStaff: Staff[] }) {
           )}
         </CardContent>
       </Card>
+
+      {/* Delete Staff Confirmation Dialog */}
+      <Dialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeleteTarget(null);
+            setDeleteError(null);
+          }
+        }}
+        title="تأكيد حذف الموظف"
+        description={
+          deleteTarget
+            ? `هل أنت متأكد من حذف الموظف "${deleteTarget.full_name}"؟`
+            : undefined
+        }
+      >
+        <div className="space-y-4">
+          {deleteError && (
+            <div
+              role="alert"
+              className="rounded-[8px] border border-[var(--danger)]/35 bg-[var(--danger-soft)] px-4 py-3 text-xs font-medium text-[var(--danger-ink)]"
+            >
+              {deleteError}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <HoldToConfirmButton
+              durationMs={5000}
+              loading={deleting}
+              onConfirm={async () => {
+                if (!deleteTarget) return;
+                setDeleting(true);
+                setDeleteError(null);
+                try {
+                  const res = await fetch(`/api/staff/${deleteTarget.id}`, {
+                    method: "DELETE",
+                  });
+                  const data = await res.json();
+                  if (!res.ok) {
+                    setDeleteError(data.error ?? "تعذر حذف الموظف.");
+                    return;
+                  }
+                  const updated = staffList.filter(
+                    (s) => s.id !== deleteTarget.id
+                  );
+                  setStaffList(updated);
+                  setStaffLegend(updated);
+                  broadcastSalonChange("staff");
+                  setDeleteTarget(null);
+                } catch {
+                  setDeleteError("حدث خطأ أثناء الاتصال بالخادم.");
+                } finally {
+                  setDeleting(false);
+                }
+              }}
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setDeleteTarget(null);
+                setDeleteError(null);
+              }}
+            >
+              إلغاء
+            </Button>
+          </div>
+        </div>
+      </Dialog>
 
       {/* Add / Edit Staff Dialog */}
       <Dialog

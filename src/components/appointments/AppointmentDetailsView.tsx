@@ -15,6 +15,7 @@ import {
   UserX,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { HoldToConfirmButton } from "@/components/ui/HoldToConfirmButton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog } from "@/components/ui/dialog";
@@ -429,15 +430,11 @@ export function AppointmentDetailsView({
           >
             تراجع
           </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            disabled={deleting}
-            onClick={handleDelete}
-          >
-            {deleting && <Loader2 className="size-4 animate-spin" />}
-            <span>تأكيد الحذف</span>
-          </Button>
+          <HoldToConfirmButton
+            durationMs={5000}
+            loading={deleting}
+            onConfirm={handleDelete}
+          />
         </div>
       </Dialog>
     </div>

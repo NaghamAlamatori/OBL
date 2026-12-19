@@ -2,6 +2,7 @@ import * as React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AlertTriangle, CalendarOff, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { HoldToConfirmButton } from "@/components/ui/HoldToConfirmButton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -332,15 +333,11 @@ export function OffDayForm({
           >
             تراجع
           </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            disabled={deleting}
-            onClick={handleDelete}
-          >
-            {deleting && <Loader2 className="size-4 animate-spin" />}
-            <span>تأكيد الحذف</span>
-          </Button>
+          <HoldToConfirmButton
+            durationMs={5000}
+            loading={deleting}
+            onConfirm={handleDelete}
+          />
         </div>
       </Dialog>
     </form>

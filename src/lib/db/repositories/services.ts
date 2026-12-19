@@ -161,3 +161,26 @@ export function updateService(
 export function toggleServiceActive(id: string, isActive: boolean): Service {
   return updateService(id, { is_active: isActive });
 }
+
+export function deleteService(id: string): void {
+  const db = getDb();
+  const existing = getServiceById(id);
+  if (!existing) {
+    throw new Error("الخدمة غير موجودة.");
+  }
+
+  const usageCount = db
+    .prepare(
+      "SELECT COUNT(*) AS count FROM appointment_services WHERE service_id = ?"
+    )
+    .get(id) as { count: number } | undefined;
+
+  if ((usageCount?.count ?? 0) > 0) {
+    throw new Error(
+      "لا يمكن حذف الخدمة لوجود مواعيد مرتبطة بها؛ يمكنك أرشفتها بدلاً من ذلك."
+    );
+  }
+
+  db.prepare("DELETE FROM services WHERE id = ?").run(id);
+  notifySalonChange("services");
+}

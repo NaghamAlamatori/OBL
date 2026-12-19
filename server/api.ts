@@ -44,6 +44,7 @@ import {
 import { getReportsSummary } from "@/lib/db/repositories/reports";
 import {
   createService,
+  deleteService,
   getServiceById,
   listServices,
   toggleServiceActive,
@@ -57,6 +58,7 @@ import {
 } from "@/lib/db/repositories/settings";
 import {
   createStaff,
+  deleteStaff,
   getStaffById,
   getStaffProfileStats,
   listStaff,
@@ -225,6 +227,7 @@ export async function handleApiRequest(
 
       const settings = getSalonSettings();
       const today = getTodayInTimezone(settings.timezone);
+      const birthdayDate = url.searchParams.get("birthdayDate") || today;
       const appointments = listAppointments({
         fromDate: from,
         toDate: to,
@@ -235,7 +238,7 @@ export async function handleApiRequest(
       const staff = listStaff();
       const stats = getDashboardStats(today);
 
-      const monthDay = today.slice(5, 10);
+      const monthDay = birthdayDate.slice(5, 10);
       const clientBirthdays = listClients({ includeArchived: false })
         .filter((c) => c.date_of_birth?.slice(5, 10) === monthDay)
         .map((c) => ({
@@ -507,6 +510,11 @@ export async function handleApiRequest(
         sendJson(res, 200, { staff });
         return true;
       }
+      if (method === "DELETE") {
+        deleteStaff(id);
+        sendJson(res, 200, { success: true });
+        return true;
+      }
     }
 
     // 13. Services List & Create
@@ -555,6 +563,11 @@ export async function handleApiRequest(
           body as Parameters<typeof updateService>[1]
         );
         sendJson(res, 200, { service });
+        return true;
+      }
+      if (method === "DELETE") {
+        deleteService(id);
+        sendJson(res, 200, { success: true });
         return true;
       }
     }

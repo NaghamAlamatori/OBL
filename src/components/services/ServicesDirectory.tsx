@@ -8,9 +8,11 @@ import {
   Plus,
   Scissors,
   Search,
+  Trash2,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { HoldToConfirmButton } from "@/components/ui/HoldToConfirmButton";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -32,6 +34,9 @@ export function ServicesDirectory({
   const [services, setServices] = React.useState<Service[]>(initialServices);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [showArchived, setShowArchived] = React.useState(true);
+  const [deleteTarget, setDeleteTarget] = React.useState<Service | null>(null);
+  const [deleting, setDeleting] = React.useState(false);
+  const [deleteError, setDeleteError] = React.useState<string | null>(null);
 
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [editingService, setEditingService] = React.useState<Service | null>(
@@ -274,6 +279,19 @@ export function ServicesDirectory({
                                 </>
                               )}
                             </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="destructive"
+                              onClick={() => {
+                                setDeleteError(null);
+                                setDeleteTarget(svc);
+                              }}
+                              aria-label={`حذف ${svc.name}`}
+                            >
+                              <Trash2 className="size-3.5" />
+                              <span>حذف</span>
+                            </Button>
                           </div>
                         </td>
                       </tr>
@@ -333,6 +351,18 @@ export function ServicesDirectory({
                       >
                         {svc.is_active ? "أرشفة" : "تفعيل"}
                       </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="destructive"
+                        onClick={() => {
+                          setDeleteError(null);
+                          setDeleteTarget(svc);
+                        }}
+                      >
+                        <Trash2 className="size-3.5" />
+                        <span>حذف</span>
+                      </Button>
                     </div>
                   </div>
                 ))}
@@ -341,6 +371,74 @@ export function ServicesDirectory({
           )}
         </CardContent>
       </Card>
+
+      {/* Delete Service Confirmation Dialog */}
+      <Dialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeleteTarget(null);
+            setDeleteError(null);
+          }
+        }}
+        title="تأكيد حذف الخدمة"
+        description={
+          deleteTarget
+            ? `هل أنت متأكد من حذف الخدمة "${deleteTarget.name}"؟`
+            : undefined
+        }
+      >
+        <div className="space-y-4">
+          {deleteError && (
+            <div
+              role="alert"
+              className="rounded-[8px] border border-[var(--danger)]/35 bg-[var(--danger-soft)] px-4 py-3 text-xs font-medium text-[var(--danger-ink)]"
+            >
+              {deleteError}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <HoldToConfirmButton
+              durationMs={5000}
+              loading={deleting}
+              onConfirm={async () => {
+                if (!deleteTarget) return;
+                setDeleting(true);
+                setDeleteError(null);
+                try {
+                  const res = await fetch(`/api/services/${deleteTarget.id}`, {
+                    method: "DELETE",
+                  });
+                  const data = await res.json();
+                  if (!res.ok) {
+                    setDeleteError(data.error ?? "تعذر حذف الخدمة.");
+                    return;
+                  }
+                  setServices((prev) =>
+                    prev.filter((s) => s.id !== deleteTarget.id)
+                  );
+                  broadcastSalonChange("services");
+                  setDeleteTarget(null);
+                } catch {
+                  setDeleteError("حدث خطأ أثناء الاتصال بالخادم.");
+                } finally {
+                  setDeleting(false);
+                }
+              }}
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setDeleteTarget(null);
+                setDeleteError(null);
+              }}
+            >
+              إلغاء
+            </Button>
+          </div>
+        </div>
+      </Dialog>
 
       {/* Add / Edit Service Dialog */}
       <Dialog

@@ -166,6 +166,28 @@ export function toggleStaffActive(id: string, isActive: boolean): Staff {
   return updateStaff(id, { is_active: isActive });
 }
 
+export function deleteStaff(id: string): void {
+  const db = getDb();
+  const existing = getStaffById(id);
+  if (!existing) {
+    throw new Error("ملف الموظف غير موجود.");
+  }
+
+  const apptCount = db
+    .prepare("SELECT COUNT(*) AS count FROM appointments WHERE staff_id = ?")
+    .get(id) as { count: number } | undefined;
+
+  if ((apptCount?.count ?? 0) > 0) {
+    throw new Error(
+      "لا يمكن حذف الموظف لوجود مواعيد مرتبطة به؛ يمكنك إيقافه بدلاً من ذلك."
+    );
+  }
+
+  db.prepare("DELETE FROM staff_off_days WHERE staff_id = ?").run(id);
+  db.prepare("DELETE FROM staff WHERE id = ?").run(id);
+  notifySalonChange("staff");
+}
+
 export function getStaffProfileStats(staffId: string) {
   const db = getDb();
   const row = db

@@ -34,6 +34,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { useShellContext } from "@/components/layout/ShellContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { useSalonRealtime } from "@/hooks/useSalonRealtime";
 import { CurrencyText } from "@/components/ui/CurrencyText";
 import { getPastelCardStyles } from "@/lib/constants/colors";
@@ -120,7 +121,10 @@ export function SalonCalendarDashboard({
   initialBirthdaysToday = [],
 }: SalonCalendarDashboardProps) {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
   const calendarRef = React.useRef<CalendarRef | null>(null);
+  const birthdayInputRef = React.useRef<HTMLInputElement | null>(null);
   const { setStaffLegend } = useShellContext();
 
   const [appointments, setAppointments] =
@@ -130,6 +134,7 @@ export function SalonCalendarDashboard({
   const [settings, setSettings] = React.useState<SalonSettings>(initialSettings);
   const [stats, setStats] = React.useState<DashboardStats>(initialStats);
   const [today, setToday] = React.useState<string>(initialToday);
+  const [birthdayDate, setBirthdayDate] = React.useState<string>(initialToday);
   const [birthdaysToday, setBirthdaysToday] = React.useState<BirthdayItem[]>(
     initialBirthdaysToday
   );
@@ -183,10 +188,13 @@ export function SalonCalendarDashboard({
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  const fetchCalendarData = React.useCallback(async () => {
+  const fetchCalendarData = React.useCallback(async (targetBirthdayDate?: string) => {
     setLoading(true);
     try {
-      const res = await fetch("/api/calendar", {
+      const bDate = targetBirthdayDate ?? birthdayDate;
+      const params = new URLSearchParams();
+      if (bDate) params.set("birthdayDate", bDate);
+      const res = await fetch(`/api/calendar?${params.toString()}`, {
         cache: "no-store",
       });
       if (!res.ok) return;
@@ -203,7 +211,7 @@ export function SalonCalendarDashboard({
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [birthdayDate]);
 
   useSalonRealtime(() => {
     void fetchCalendarData();
@@ -450,9 +458,16 @@ export function SalonCalendarDashboard({
         </div>
       </header>
 
-      {/* Compact Statistics Strip (§7) */}
+      {/* Compact Statistics Strip (§7) — clickable cards */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-card)]">
+        <button
+          type="button"
+          onClick={() => {
+            setActiveView("timeGridDay");
+            handleJumpToDate(today);
+          }}
+          className="cursor-pointer rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-start shadow-[var(--shadow-card)] transition-colors duration-150 hover:border-[var(--primary)]"
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-[var(--text-muted)]">
               مواعيد اليوم
@@ -469,9 +484,12 @@ export function SalonCalendarDashboard({
           <p className="mt-1.5 text-[11px] text-[var(--text-muted)]">
             الجدول اليومي
           </p>
-        </div>
+        </button>
 
-        <div className="rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-card)]">
+        <Link
+          to="/clients"
+          className="block rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-card)] transition-colors duration-150 hover:border-[var(--primary)]"
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-[var(--text-muted)]">
               عملاء جدد
@@ -485,15 +503,15 @@ export function SalonCalendarDashboard({
           <p className="mt-1.5 text-[22px] font-semibold leading-none tabular-nums text-[var(--text-primary)]">
             {formatNumber(stats.newClientsThisWeek)}
           </p>
-          <Link
-            to="/clients"
-            className="mt-1.5 inline-block text-[11px] font-medium text-[var(--bronze)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
-          >
+          <span className="mt-1.5 inline-block text-[11px] font-medium text-[var(--bronze)]">
             هذا الأسبوع
-          </Link>
-        </div>
+          </span>
+        </Link>
 
-        <div className="rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-card)]">
+        <Link
+          to={isAdmin ? "/reports" : "/"}
+          className="block rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-card)] transition-colors duration-150 hover:border-[var(--primary)]"
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-[var(--text-muted)]">
               الإيرادات المتوقعة
@@ -513,9 +531,12 @@ export function SalonCalendarDashboard({
           <p className="mt-1.5 text-[11px] text-[var(--text-muted)]">
             مواعيد اليوم بعد الخصم
           </p>
-        </div>
+        </Link>
 
-        <div className="rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-card)]">
+        <Link
+          to={isAdmin ? "/staff" : "/"}
+          className="block rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-card)] transition-colors duration-150 hover:border-[var(--primary)]"
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-[var(--text-muted)]">
               الموظفون بإجازة
@@ -529,16 +550,13 @@ export function SalonCalendarDashboard({
           <p className="mt-1.5 text-[22px] font-semibold leading-none tabular-nums text-[var(--text-primary)]">
             {formatNumber(stats.staffOffTodayCount)}
           </p>
-          <Link
-            to="/staff"
-            className="mt-1.5 inline-block text-[11px] font-medium text-[var(--bronze)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
-          >
+          <span className="mt-1.5 inline-block text-[11px] font-medium text-[var(--bronze)]">
             اليوم
-          </Link>
-        </div>
+          </span>
+        </Link>
       </div>
 
-      {/* Today's Birthdays Card (Clients & Staff) */}
+      {/* Birthdays Card (Clients & Staff) with Date Selector */}
       <div className="rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-card)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -548,17 +566,49 @@ export function SalonCalendarDashboard({
               aria-hidden="true"
             />
             <h2 className="text-xs font-semibold text-[var(--text-primary)]">
-              أعياد ميلاد اليوم
+              {birthdayDate === today ? "أعياد ميلاد اليوم" : "أعياد الميلاد"}
             </h2>
             <Badge variant="default" className="tabular-nums">
               {formatNumber(birthdaysToday.length)}
             </Badge>
           </div>
-          {birthdaysToday.length === 0 && (
-            <p className="text-xs text-[var(--text-muted)]">
-              لا توجد أعياد ميلاد اليوم
-            </p>
-          )}
+
+          <div className="flex items-center gap-2">
+            {birthdaysToday.length === 0 && (
+              <p className="text-xs text-[var(--text-muted)]">
+                لا توجد أعياد ميلاد في هذا التاريخ
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                const input = birthdayInputRef.current;
+                if (!input) return;
+                if (typeof input.showPicker === "function") {
+                  input.showPicker();
+                } else {
+                  input.click();
+                }
+              }}
+              className="relative inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-xs font-medium tabular-nums text-[var(--text-primary)] hover:bg-[var(--surface-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+            >
+              <CalendarDays className="size-3.5 text-[var(--primary)]" aria-hidden="true" />
+              <span className="bidi-ltr">{toArabicDigits(birthdayDate)}</span>
+              <input
+                ref={birthdayInputRef}
+                type="date"
+                value={birthdayDate}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  if (!next) return;
+                  setBirthdayDate(next);
+                  void fetchCalendarData(next);
+                }}
+                aria-label="اختيار تاريخ أعياد الميلاد"
+                className="pointer-events-none absolute inset-0 h-full w-full opacity-0"
+              />
+            </button>
+          </div>
         </div>
 
         {birthdaysToday.length > 0 && (
