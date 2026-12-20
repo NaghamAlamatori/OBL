@@ -1,0 +1,287 @@
+@import "tailwindcss";
+
+:root {
+  /* Brand & Surfaces */
+  --background: #F5F0E8;
+  --surface: #FFFDFA;
+  --surface-secondary: #F0E9DF;
+
+  /* Primary & Brand Accents */
+  --primary: #A77A43;
+  --primary-hover: #896137;
+  --primary-soft: #F1E5D4;
+  --bronze: #75502F;
+
+  /* Typography Ink (WCAG AA compliant pairing) */
+  --text-primary: #34291F;
+  --text-secondary: #827568;
+  --text-muted: #6E6256;
+
+  /* Borders & Neutral States */
+  --border: #E7DED2;
+  --border-strong: #D8C8B5;
+  --off-day: #D4C8B9;
+  --off-day-surface: #EFE9E0;
+
+  /* Semantic Status Tokens & AA-Safe Ink Pairings */
+  --success: #71866A;
+  --success-ink: #4B5F45;
+  --success-soft: #EDF2EB;
+  --warning: #BD8B4F;
+  --warning-ink: #8A5C24;
+  --warning-soft: #FBF4E9;
+  --danger: #B76B67;
+  --danger-ink: #944A46;
+  --danger-soft: #F9EDED;
+
+  /* Muted Staff Defaults */
+  --staff-blue: #8FA8BD;
+  --staff-rose: #C98791;
+  --staff-peach: #D49B70;
+  --staff-olive: #91A77C;
+  --staff-lavender: #A795B5;
+
+  /* Restrained Radii */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+
+  /* Subtle Warm Shadows */
+  --shadow-card: 0 2px 8px rgba(55, 40, 25, 0.04);
+  --shadow-dropdown: 0 4px 16px rgba(55, 40, 25, 0.08);
+  --shadow-modal: 0 12px 36px rgba(55, 40, 25, 0.12);
+}
+
+@theme inline {
+  --font-sans: "IBM Plex Sans Arabic", "Tajawal", sans-serif;
+  --font-display: "IBM Plex Sans Arabic", "Tajawal", sans-serif;
+  --font-brand: "Tajawal", "IBM Plex Sans Arabic", sans-serif;
+
+  /* Unified OLIVER Luxury Design Tokens */
+  --color-champagne: #DBC7B6;
+  --color-ivory: var(--background);
+  --color-ivory-soft: var(--surface-secondary);
+  --color-ivory-active: var(--primary-soft);
+  --color-gold: var(--primary);
+  --color-bronze: var(--bronze);
+  --color-bronze-hover: var(--primary-hover);
+  --color-espresso: var(--text-primary);
+  --color-taupe: var(--text-secondary);
+  --color-taupe-ink: var(--text-muted);
+  --color-gold-ink: var(--primary-hover);
+  --color-offday: var(--off-day);
+  --color-offday-surface: var(--off-day-surface);
+  --color-white: var(--surface);
+
+  /* Semantic tokens */
+  --color-background: var(--background);
+  --color-foreground: var(--text-primary);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--text-primary);
+  --color-primary: var(--bronze);
+  --color-primary-foreground: #FFFFFF;
+  --color-secondary: var(--surface-secondary);
+  --color-secondary-foreground: var(--text-primary);
+  --color-muted: var(--surface-secondary);
+  --color-muted-foreground: var(--text-muted);
+  --color-accent: var(--primary);
+  --color-accent-foreground: #FFFFFF;
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-ring: var(--primary);
+  --color-destructive: var(--danger-ink);
+  --color-destructive-foreground: #FFFFFF;
+}
+
+@layer base {
+  html {
+    direction: rtl;
+    background-color: var(--background);
+    color: var(--text-primary);
+    font-synthesis-weight: none;
+    font-synthesis-style: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    direction: rtl;
+    background-color: var(--background);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  .bidi-ltr {
+    direction: ltr;
+    unicode-bidi: isolate;
+    display: inline-block;
+  }
+
+  .font-brand {
+    font-family: var(--font-brand);
+  }
+}
+
+/* Custom subtle warm scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--surface-secondary);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--primary);
+}
+
+/* FullCalendar OLIVER Luxury Architectural RTL Theme (v7 classic overrides) */
+.oliver-fc {
+  --fc-classic-primary: var(--bronze);
+  --fc-classic-primary-foreground: #FFFFFF;
+  --fc-classic-event: transparent;
+  --fc-classic-event-contrast: var(--text-primary);
+  --fc-classic-highlight: rgba(241, 229, 212, 0.45);
+  --fc-classic-today: rgba(241, 229, 212, 0.32);
+  --fc-classic-now: var(--primary);
+  --fc-classic-background: var(--surface);
+  --fc-classic-faint: var(--surface-secondary);
+  --fc-classic-muted: var(--surface-secondary);
+  --fc-classic-strong: var(--border-strong);
+  --fc-classic-foreground: var(--text-primary);
+  --fc-classic-faint-foreground: var(--text-muted);
+  --fc-classic-muted-foreground: var(--text-muted);
+  --fc-classic-border: var(--border);
+  --fc-classic-strong-border: var(--border-strong);
+  direction: rtl;
+  font-family: var(--font-sans);
+}
+
+.oliver-fc .fc-theme-standard td,
+.oliver-fc .fc-theme-standard th,
+.oliver-fc .fc-theme-standard .fc-scrollgrid {
+  border-color: var(--border);
+}
+
+.oliver-fc .fc-scrollgrid {
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border-color: var(--border);
+}
+
+.oliver-fc .fc-col-header-cell {
+  background-color: var(--surface-secondary);
+  padding-block: 10px;
+}
+
+.oliver-fc .fc-day-today.fc-col-header-cell {
+  background-color: var(--primary-soft);
+}
+
+.oliver-fc .fc-col-header-cell-cushion {
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: none;
+  letter-spacing: 0;
+}
+
+.oliver-fc .fc-day-today .fc-col-header-cell-cushion {
+  color: var(--bronze);
+}
+
+.oliver-fc .fc-timegrid-slot-label {
+  vertical-align: top;
+  padding-inline: 8px;
+}
+
+.oliver-fc .fc-timegrid-slot-label-cushion {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.oliver-fc .fc-timegrid-slot {
+  height: 3.75rem;
+}
+
+.oliver-fc .fc-timegrid-slot-minor {
+  border-top-style: dashed;
+  border-top-color: rgba(231, 222, 210, 0.7);
+}
+
+.oliver-fc .fc-timegrid-slot-lane {
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.oliver-fc .fc-timegrid-slot-lane:hover {
+  background-color: rgba(241, 229, 212, 0.35);
+}
+
+.oliver-fc .oliver-fc-event {
+  border-radius: 7px;
+  border-width: 1px;
+  border-style: solid;
+  box-shadow: none;
+  padding: 0;
+  cursor: pointer;
+  overflow: hidden;
+  transition: opacity 150ms ease;
+}
+
+.oliver-fc .oliver-fc-event:hover {
+  opacity: 0.94;
+}
+
+.oliver-fc .oliver-fc-event > div {
+  padding: 0;
+}
+
+.oliver-fc .fc-daygrid-day-number {
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  font-weight: 500;
+  padding: 6px 8px;
+}
+
+.oliver-fc .fc-daygrid-more-link {
+  color: var(--bronze);
+  font-weight: 600;
+  font-size: 0.72rem;
+}
+
+.oliver-fc .fc-list-day-cushion {
+  background-color: var(--surface-secondary);
+}
+
+.oliver-fc .fc-list-day-text,
+.oliver-fc .fc-list-day-side-text {
+  color: var(--text-primary);
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
