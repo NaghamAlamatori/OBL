@@ -15,13 +15,6 @@ export function StaffProfilePage() {
   const { id } = useParams<{ id: string }>();
   const [state, setState] = React.useState<{
     staff: Staff;
-    stats: {
-      totalAppointments: number;
-      completedAppointments: number;
-      cancelledAppointments: number;
-      noShowAppointments: number;
-      totalRevenue: number;
-    };
     appointments: AppointmentWithRelations[];
     offDays: StaffOffDay[];
     schedules: StaffScheduleDay[];
@@ -55,7 +48,6 @@ export function StaffProfilePage() {
         }).format(new Date());
         setState({
           staff: staffRes.staff,
-          stats: staffRes.stats,
           appointments: staffRes.appointments ?? [],
           offDays: staffRes.offDays ?? [],
           schedules: staffRes.schedules ?? [],
@@ -85,7 +77,6 @@ export function StaffProfilePage() {
   return (
     <StaffProfileView
       initialStaff={state.staff}
-      stats={state.stats}
       appointments={state.appointments}
       offDays={state.offDays}
       initialSchedules={state.schedules}

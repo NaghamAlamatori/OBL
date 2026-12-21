@@ -21,6 +21,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { CurrencyText } from "@/components/ui/CurrencyText";
 import { OffDayForm } from "@/components/off-days/OffDayForm";
+import { StaffBreakForm } from "@/components/staff/StaffBreakForm";
+import { useAuth } from "@/contexts/AuthContext";
 import { broadcastSalonChange } from "@/hooks/useSalonRealtime";
 import {
   cn,
@@ -52,7 +54,7 @@ interface AppointmentFormProps {
   initialDate?: string;
   initialTime?: string;
   initialStaffId?: string;
-  initialMode?: "appointment" | "offday";
+  initialMode?: "appointment" | "offday" | "break";
   existingAppointment?: AppointmentWithRelations | null;
 }
 
@@ -67,10 +69,12 @@ export function AppointmentForm({
   existingAppointment,
 }: AppointmentFormProps) {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
   const isEditing = Boolean(existingAppointment);
 
-  const [mode, setMode] = React.useState<"appointment" | "offday">(
-    isEditing ? "appointment" : initialMode
+  const [mode, setMode] = React.useState<"appointment" | "offday" | "break">(
+    isEditing ? "appointment" : isAdmin ? initialMode : "appointment"
   );
 
   // Client selection & autocomplete
@@ -439,10 +443,18 @@ export function AppointmentForm({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <CardTitle className="flex items-center gap-2 text-[18px] font-semibold">
               <CalendarClock className="size-[18px] text-[var(--primary)]" strokeWidth={1.75} />
-              <span>{isEditing ? "تعديل الموعد" : "إضافة موعد جديد"}</span>
+              <span>
+                {isEditing
+                  ? "تعديل الموعد"
+                  : mode === "offday"
+                    ? "إضافة يوم عطلة"
+                    : mode === "break"
+                      ? "إضافة وقت استراحة"
+                      : "إضافة موعد جديد"}
+              </span>
             </CardTitle>
 
-            {!isEditing && (
+            {!isEditing && isAdmin && (
               <div
                 className="inline-flex h-10 items-center rounded-[8px] border border-[var(--border)] bg-[var(--surface-secondary)] p-0.5"
                 role="group"
@@ -474,6 +486,19 @@ export function AppointmentForm({
                 >
                   يوم عطلة
                 </button>
+                <button
+                  type="button"
+                  aria-pressed={mode === "break"}
+                  onClick={() => setMode("break")}
+                  className={cn(
+                    "h-full cursor-pointer rounded-[6px] px-4 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]",
+                    mode === "break"
+                      ? "bg-[var(--surface)] font-semibold text-[var(--text-primary)] shadow-xs"
+                      : "font-normal text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  )}
+                >
+                  وقت استراحة
+                </button>
               </div>
             )}
           </div>
@@ -485,6 +510,14 @@ export function AppointmentForm({
               staff={staff}
               initialDate={appointmentDate}
               embedded
+              onCancel={() => navigate("/")}
+            />
+          ) : mode === "break" && !isEditing ? (
+            <StaffBreakForm
+              staff={staff}
+              initialDate={appointmentDate}
+              initialTime={startTime}
+              initialStaffId={staffId}
               onCancel={() => navigate("/")}
             />
           ) : (

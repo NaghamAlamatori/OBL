@@ -17,7 +17,12 @@ export function NewAppointmentPage() {
   const initialTime =
     timeParam && /^\d{2}:\d{2}$/.test(timeParam) ? timeParam : undefined;
   const initialStaffId = staffIdParam?.trim() || undefined;
-  const initialMode = modeParam === "offday" ? "offday" : "appointment";
+  const initialMode =
+    modeParam === "offday"
+      ? "offday"
+      : modeParam === "break"
+        ? "break"
+        : "appointment";
 
   const [state, setState] = React.useState<{
     staff: Staff[];

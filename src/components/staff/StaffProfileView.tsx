@@ -38,13 +38,6 @@ const STATUS_META: Record<
 
 interface StaffProfileViewProps {
   initialStaff: Staff;
-  stats: {
-    totalAppointments: number;
-    completedAppointments: number;
-    cancelledAppointments: number;
-    noShowAppointments: number;
-    totalRevenue: number;
-  };
   appointments: AppointmentWithRelations[];
   offDays: StaffOffDay[];
   initialSchedules: StaffScheduleDay[];
@@ -55,7 +48,6 @@ interface StaffProfileViewProps {
 
 export function StaffProfileView({
   initialStaff,
-  stats,
   appointments,
   offDays,
   initialSchedules,
@@ -65,10 +57,6 @@ export function StaffProfileView({
 }: StaffProfileViewProps) {
   const [staffMember, setStaffMember] = React.useState<Staff>(initialStaff);
   const [toggling, setToggling] = React.useState(false);
-
-  const upcomingAppointments = appointments.filter(
-    (a) => a.status === "scheduled" && a.appointment_date >= today
-  );
 
   const handleToggleActive = async () => {
     setToggling(true);
@@ -132,70 +120,6 @@ export function StaffProfileView({
           )}
         </Button>
       </div>
-
-      {/* Stats */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        <Card>
-          <CardHeader className="p-4 pb-1">
-            <CardTitle className="text-xs font-medium text-taupe-ink">
-              إجمالي المواعيد
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-4 pt-0">
-            <p className="font-brand text-2xl font-bold tabular-nums text-espresso">
-              {formatNumber(stats.totalAppointments)}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="p-4 pb-1">
-            <CardTitle className="text-xs font-medium text-taupe-ink">
-              المواعيد المكتملة
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-4 pt-0">
-            <p className="font-brand text-2xl font-bold tabular-nums text-emerald-800">
-              {formatNumber(stats.completedAppointments)}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="p-4 pb-1">
-            <CardTitle className="text-xs font-medium text-taupe-ink">
-              المواعيد القادمة
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-4 pt-0">
-            <p className="font-brand text-2xl font-bold tabular-nums text-espresso">
-              {formatNumber(upcomingAppointments.length)}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="p-4 pb-1">
-            <CardTitle className="text-xs font-medium text-taupe-ink">
-              إجمالي الإيرادات
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-4 pt-0">
-            <p className="text-xl font-bold text-bronze sm:text-2xl">
-              <CurrencyText
-                amount={stats.totalRevenue}
-                symbol={settings.currency_symbol}
-              />
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Working Schedule & Break Times */}
-      <StaffScheduleEditor
-        staffId={staffMember.id}
-        initialSchedules={initialSchedules}
-        initialBreaks={initialBreaks}
-        settings={settings}
-        today={today}
-      />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         {/* Personal Info & Off Days */}
@@ -332,6 +256,15 @@ export function StaffProfileView({
           </CardContent>
         </Card>
       </div>
+
+      {/* Working Schedule & Break Times */}
+      <StaffScheduleEditor
+        staffId={staffMember.id}
+        initialSchedules={initialSchedules}
+        initialBreaks={initialBreaks}
+        settings={settings}
+        today={today}
+      />
     </div>
   );
 }

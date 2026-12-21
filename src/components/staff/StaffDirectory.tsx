@@ -1,7 +1,6 @@
 import * as React from "react";
 import { Link } from "react-router-dom";
 import {
-  Clock,
   Edit,
   Eye,
   Loader2,
@@ -327,14 +326,6 @@ export function StaffDirectory({ initialStaff }: { initialStaff: Staff[] }) {
                             >
                               <Eye className="size-4" />
                             </Link>
-                            <Link
-                              to={`/staff/${member.id}#schedule`}
-                              title="جدول العمل والاستراحات"
-                              aria-label={`جدول عمل ${member.full_name}`}
-                              className="inline-flex size-8 items-center justify-center rounded-[6px] text-stone-500 transition-colors duration-150 hover:bg-[var(--surface-secondary)] hover:text-[var(--bronze)]"
-                            >
-                              <Clock className="size-4" />
-                            </Link>
                             <button
                               type="button"
                               onClick={() => openEditModal(member)}
@@ -409,13 +400,6 @@ export function StaffDirectory({ initialStaff }: { initialStaff: Staff[] }) {
                         className="inline-flex min-h-9 flex-1 items-center justify-center rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)]"
                       >
                         عرض الملف
-                      </Link>
-                      <Link
-                        to={`/staff/${member.id}#schedule`}
-                        className="inline-flex min-h-9 flex-1 items-center justify-center gap-1 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--bronze)]"
-                      >
-                        <Clock className="size-3.5" />
-                        <span>الجدول</span>
                       </Link>
                       <Button
                         type="button"
