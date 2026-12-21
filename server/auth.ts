@@ -1,7 +1,9 @@
 import crypto from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { verifyUserPassword } from "@/lib/db/repositories/users";
+import type { UserRole } from "@/types/database";
 
-export type UserRole = "admin" | "reception";
+export type { UserRole };
 
 export interface AuthUser {
   username: string;
@@ -60,54 +62,17 @@ function getSessionSecret(): string {
   );
 }
 
-function hashPassword(password: string, salt?: string): string {
-  const s = salt ?? crypto.randomBytes(16).toString("hex");
-  const derived = crypto.scryptSync(password, s, 64).toString("hex");
-  return `${s}:${derived}`;
-}
-
-function verifyPasswordHash(password: string, storedHash: string): boolean {
-  const [salt, expectedHex] = storedHash.split(":");
-  if (!salt || !expectedHex) return false;
-  const derived = crypto.scryptSync(password, salt, 64);
-  const expected = Buffer.from(expectedHex, "hex");
-  if (derived.length !== expected.length) return false;
-  return crypto.timingSafeEqual(derived, expected);
-}
-
-const USER_RECORDS: Array<AuthUser & { passwordHash: string }> = [
-  {
-    username: "admin",
-    passwordHash: hashPassword(process.env.OLIVER_ADMIN_PASSWORD || "admin123"),
-    role: "admin",
-    displayName: "مدير النظام",
-  },
-  {
-    username: "reception",
-    passwordHash: hashPassword(
-      process.env.OLIVER_RECEPTION_PASSWORD || "reception123"
-    ),
-    role: "reception",
-    displayName: "الاستقبال",
-  },
-];
-
-export function verifyCredentials(
+export async function verifyCredentials(
   username: string,
   password: string
-): AuthUser | null {
-  const normalized = username.trim().toLowerCase();
-  const match = USER_RECORDS.find((u) => u.username === normalized);
-  if (!match) return null;
-
-  if (!verifyPasswordHash(password, match.passwordHash)) {
-    return null;
-  }
+): Promise<AuthUser | null> {
+  const matched = await verifyUserPassword(username, password);
+  if (!matched) return null;
 
   return {
-    username: match.username,
-    role: match.role,
-    displayName: match.displayName,
+    username: matched.username,
+    role: matched.role,
+    displayName: matched.display_name,
   };
 }
 

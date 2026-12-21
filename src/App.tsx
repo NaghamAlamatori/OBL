@@ -16,6 +16,7 @@ import { StaffProfilePage } from "@/pages/StaffProfilePage";
 import { ServicesPage } from "@/pages/ServicesPage";
 import { ReportsPage } from "@/pages/ReportsPage";
 import { SettingsPage } from "@/pages/SettingsPage";
+import { UsersPage } from "@/pages/UsersPage";
 
 function AdminOnly({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
@@ -103,6 +104,14 @@ function AuthenticatedApp() {
           element={
             <AdminOnly>
               <ReportsPage />
+            </AdminOnly>
+          }
+        />
+        <Route
+          path="/users"
+          element={
+            <AdminOnly>
+              <UsersPage />
             </AdminOnly>
           }
         />

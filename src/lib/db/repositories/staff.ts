@@ -1,12 +1,27 @@
 import crypto from "node:crypto";
 import { z } from "zod";
-import { getDb } from "@/lib/db";
+import { getDb, type DbClient } from "@/lib/db";
 import { notifySalonChange } from "@/lib/events/realtime";
+import { getTodayIsoDate, validateBirthDate } from "@/lib/utils";
 import type { Staff } from "@/types/database";
 
 const staffSchema = z.object({
   full_name: z.string().trim().min(2, "اسم الموظف مطلوب (حرفان على الأقل)."),
-  date_of_birth: z.string().trim().optional().nullable(),
+  date_of_birth: z
+    .string()
+    .trim()
+    .optional()
+    .nullable()
+    .superRefine((val, ctx) => {
+      if (!val) return;
+      const err = validateBirthDate(val, "9999-12-31");
+      if (err) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: err,
+        });
+      }
+    }),
   date_of_joining: z.string().trim().optional().nullable(),
   mobile_number: z.string().trim().optional().nullable(),
   email: z
@@ -76,9 +91,25 @@ export async function getStaffById(id: string): Promise<Staff | null> {
   return row ? mapStaffRow(row) : null;
 }
 
+async function assertValidStaffBirthDate(
+  db: DbClient,
+  dateOfBirth: string | null | undefined
+): Promise<void> {
+  if (!dateOfBirth) return;
+  const settingsRow = await db.get<{ timezone?: string }>(
+    "SELECT timezone FROM salon_settings WHERE id = 1"
+  );
+  const today = getTodayIsoDate(settingsRow?.timezone);
+  const err = validateBirthDate(dateOfBirth, today);
+  if (err) {
+    throw new Error(err);
+  }
+}
+
 export async function createStaff(input: StaffInput): Promise<Staff> {
   const parsed = staffSchema.parse(input);
   const db = await getDb();
+  await assertValidStaffBirthDate(db, parsed.date_of_birth);
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
 
@@ -137,6 +168,7 @@ export async function updateStaff(
   });
 
   const db = await getDb();
+  await assertValidStaffBirthDate(db, parsed.date_of_birth);
   const now = new Date().toISOString();
 
   await db.run(

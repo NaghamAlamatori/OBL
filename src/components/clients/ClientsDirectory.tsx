@@ -21,7 +21,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { broadcastSalonChange, useSalonRealtime } from "@/hooks/useSalonRealtime";
-import { toArabicDigits } from "@/lib/utils";
+import {
+  getTodayIsoDate,
+  MIN_BIRTH_DATE,
+  toArabicDigits,
+  validateBirthDate,
+} from "@/lib/utils";
 import type { ClientWithSummary } from "@/lib/db/repositories/clients";
 
 interface ClientsDirectoryProps {
@@ -45,6 +50,7 @@ export function ClientsDirectory({ initialClients }: ClientsDirectoryProps) {
   const [notes, setNotes] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
+  const maxBirthDate = React.useMemo(() => getTodayIsoDate(), []);
 
   const loadClients = React.useCallback(
     async (q: string, archived: boolean) => {
@@ -91,6 +97,21 @@ export function ClientsDirectory({ initialClients }: ClientsDirectoryProps) {
   const handleCreateClient = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
+
+    if (!email.trim()) {
+      setFormError("البريد الإلكتروني مطلوب.");
+      return;
+    }
+    if (!dateOfBirth.trim()) {
+      setFormError("تاريخ الميلاد مطلوب.");
+      return;
+    }
+    const dobError = validateBirthDate(dateOfBirth, maxBirthDate);
+    if (dobError) {
+      setFormError(dobError);
+      return;
+    }
+
     setSaving(true);
     try {
       const res = await fetch("/api/clients", {
@@ -99,8 +120,8 @@ export function ClientsDirectory({ initialClients }: ClientsDirectoryProps) {
         body: JSON.stringify({
           full_name: fullName,
           mobile_number: mobileNumber,
-          email: email || null,
-          date_of_birth: dateOfBirth || null,
+          email: email.trim(),
+          date_of_birth: dateOfBirth.trim(),
           notes: notes || null,
         }),
       });
@@ -131,7 +152,13 @@ export function ClientsDirectory({ initialClients }: ClientsDirectoryProps) {
         title="العملاء"
         subtitle="دليل العملاء وسجل الزيارات والبحث الفوري"
         actions={
-          <Button type="button" onClick={() => setDialogOpen(true)}>
+          <Button
+            type="button"
+            onClick={() => {
+              setFormError(null);
+              setDialogOpen(true);
+            }}
+          >
             <UserPlus className="size-4" />
             <span>إضافة عميل</span>
           </Button>
@@ -407,10 +434,11 @@ export function ClientsDirectory({ initialClients }: ClientsDirectoryProps) {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="dir-client-email">البريد الإلكتروني</Label>
+              <Label htmlFor="dir-client-email">البريد الإلكتروني *</Label>
               <Input
                 id="dir-client-email"
                 type="email"
+                required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="client@email.com"
@@ -420,10 +448,13 @@ export function ClientsDirectory({ initialClients }: ClientsDirectoryProps) {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="dir-client-dob">تاريخ الميلاد</Label>
+              <Label htmlFor="dir-client-dob">تاريخ الميلاد *</Label>
               <Input
                 id="dir-client-dob"
                 type="date"
+                required
+                min={MIN_BIRTH_DATE}
+                max={maxBirthDate}
                 value={dateOfBirth}
                 onChange={(e) => setDateOfBirth(e.target.value)}
               />

@@ -100,11 +100,46 @@ test("Phase 1: staff, client duplicate protection, services, appointments, confl
   });
   assert.equal(staff1Updated.calendar_color, "#A77A43");
 
-  // 2. Client CRUD + duplicate normalized mobile prevention
+  // 2. Client CRUD + required email/DOB + birth date validation + duplicate normalized mobile prevention
+  await assert.rejects(() =>
+    createClient({
+      full_name: "بدون بريد",
+      mobile_number: "0550000001",
+      email: "",
+      date_of_birth: "1998-04-12",
+    })
+  );
+  await assert.rejects(() =>
+    createClient({
+      full_name: "بدون ميلاد",
+      mobile_number: "0550000002",
+      email: "nodob@example.com",
+      date_of_birth: "",
+    })
+  );
+  for (const invalidDob of [
+    "20002-12-21",
+    "2099-01-01",
+    "1899-12-31",
+    "2000-02-30",
+  ]) {
+    await assert.rejects(
+      () =>
+        createClient({
+          full_name: "ميلاد غير صالح",
+          mobile_number: "0550000003",
+          email: "baddob@example.com",
+          date_of_birth: invalidDob,
+        }),
+      /تاريخ الميلاد/
+    );
+  }
+
   const client1 = await createClient({
     full_name: "ليان أحمد",
     mobile_number: "055-123-4567",
     email: "layan@example.com",
+    date_of_birth: "1998-04-12",
     notes: "عميلة مميزة",
   });
   await assert.rejects(
@@ -112,6 +147,8 @@ test("Phase 1: staff, client duplicate protection, services, appointments, confl
       createClient({
         full_name: "ليان مكررة",
         mobile_number: "٠٥٥١٢٣٤٥٦٧",
+        email: "dup@example.com",
+        date_of_birth: "1995-01-01",
       }),
     /مسجل مسبقاً/
   );
@@ -121,6 +158,24 @@ test("Phase 1: staff, client duplicate protection, services, appointments, confl
     notes: "ملاحظة محدثة",
   });
   assert.equal(client1Updated.notes, "ملاحظة محدثة");
+  await assert.rejects(() =>
+    updateClient(client1.id, { date_of_birth: "20002-12-21" })
+  );
+  await assert.rejects(() => updateClient(client1.id, { email: "" }));
+
+  // Legacy client metadata updates (archive / admin_notes) must still succeed
+  const db = await getDb();
+  const legacyId = "99999999-9999-4999-8999-999999999901";
+  const legacyNow = new Date().toISOString();
+  await db.run(
+    `INSERT INTO clients (id, full_name, mobile_number, normalized_mobile, email, date_of_birth, is_archived, created_at, updated_at)
+     VALUES (?, ?, ?, ?, NULL, NULL, 0, ?, ?)`,
+    [legacyId, "عميلة قديمة", "0559990001", "0559990001", legacyNow, legacyNow]
+  );
+  const legacyNoted = await updateClient(legacyId, { admin_notes: "ملاحظة إدارية" });
+  assert.equal(legacyNoted.admin_notes, "ملاحظة إدارية");
+  const legacyArchived = await archiveClient(legacyId, true);
+  assert.equal(legacyArchived.is_archived, true);
 
   // 3. Service CRUD
   const svc1 = await createService({

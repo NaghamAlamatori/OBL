@@ -105,7 +105,29 @@ test("Phase 11 E2E: Full appointment, client, off-day, report, and backup workfl
   const searchData = await clientSearchRes.json();
   assert.ok(searchData.clients.length >= 1);
 
-  // 2. Create new client + verify duplicate prevention
+  // 2. Create new client + verify required email/DOB, invalid DOB rejection & duplicate prevention
+  const missingFieldsRes = await fetch(`${BASE_URL}/api/clients`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      full_name: "عميلة ناقصة",
+      mobile_number: "0557770001",
+    }),
+  });
+  assert.equal(missingFieldsRes.status, 400);
+
+  const invalidYearRes = await fetch(`${BASE_URL}/api/clients`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      full_name: "عميلة بتاريخ خاطئ",
+      mobile_number: "0557770002",
+      email: "badyear@example.com",
+      date_of_birth: "20002-12-21",
+    }),
+  });
+  assert.equal(invalidYearRes.status, 400);
+
   const createClientRes = await fetch(`${BASE_URL}/api/clients`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -113,6 +135,7 @@ test("Phase 11 E2E: Full appointment, client, off-day, report, and backup workfl
       full_name: "سلمى اختبارية",
       mobile_number: "0557778889",
       email: "salma@example.com",
+      date_of_birth: "1996-05-14",
     }),
   });
   assert.equal(createClientRes.status, 201);
@@ -124,6 +147,8 @@ test("Phase 11 E2E: Full appointment, client, off-day, report, and backup workfl
     body: JSON.stringify({
       full_name: "سلمى مكررة",
       mobile_number: "٠٥٥٧٧٧٨٨٨٩",
+      email: "salma2@example.com",
+      date_of_birth: "1996-05-14",
     }),
   });
   assert.equal(dupClientRes.status, 400);

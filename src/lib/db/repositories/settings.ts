@@ -5,18 +5,19 @@ import { getDb } from "@/lib/db";
 import { notifySalonChange } from "@/lib/events/realtime";
 import type { SalonSettings } from "@/types/database";
 
+const timeStringSchema = z.preprocess(
+  (val) => (typeof val === "string" ? val.trim().slice(0, 5) : val),
+  z.string().regex(/^\d{2}:\d{2}$/, "صيغة الوقت غير صالحة.")
+);
+
 const settingsSchema = z
   .object({
     lounge_name: z.string().trim().min(2, "اسم الصالون مطلوب."),
     currency_code: z.string().trim().min(2).max(10).optional(),
     currency_symbol: z.string().trim().min(1).max(10).optional(),
     timezone: z.string().trim().min(2).optional(),
-    work_start_time: z
-      .string()
-      .regex(/^\d{2}:\d{2}$/, "صيغة وقت بداية العمل غير صالحة."),
-    work_end_time: z
-      .string()
-      .regex(/^\d{2}:\d{2}$/, "صيغة وقت نهاية العمل غير صالحة."),
+    work_start_time: timeStringSchema,
+    work_end_time: timeStringSchema,
     default_duration_minutes: z.coerce.number().int().min(10).max(480).optional(),
     default_calendar_view: z.enum([
       "timeGridDay",

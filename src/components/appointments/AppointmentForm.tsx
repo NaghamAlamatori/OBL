@@ -22,7 +22,13 @@ import { Badge } from "@/components/ui/badge";
 import { CurrencyText } from "@/components/ui/CurrencyText";
 import { OffDayForm } from "@/components/off-days/OffDayForm";
 import { broadcastSalonChange } from "@/hooks/useSalonRealtime";
-import { cn, formatCurrency, toArabicDigits } from "@/lib/utils";
+import {
+  cn,
+  formatCurrency,
+  MIN_BIRTH_DATE,
+  toArabicDigits,
+  validateBirthDate,
+} from "@/lib/utils";
 import type {
   AppointmentWithRelations,
   Client,
@@ -301,6 +307,21 @@ export function AppointmentForm({
   const handleCreateNewClient = async (e: React.FormEvent) => {
     e.preventDefault();
     setNewClientError(null);
+
+    if (!newClientEmail.trim()) {
+      setNewClientError("البريد الإلكتروني مطلوب.");
+      return;
+    }
+    if (!newClientDob.trim()) {
+      setNewClientError("تاريخ الميلاد مطلوب.");
+      return;
+    }
+    const dobError = validateBirthDate(newClientDob, todayStr);
+    if (dobError) {
+      setNewClientError(dobError);
+      return;
+    }
+
     setSavingNewClient(true);
 
     try {
@@ -310,8 +331,8 @@ export function AppointmentForm({
         body: JSON.stringify({
           full_name: newClientName,
           mobile_number: newClientMobile,
-          email: newClientEmail || null,
-          date_of_birth: newClientDob || null,
+          email: newClientEmail.trim(),
+          date_of_birth: newClientDob.trim(),
           notes: newClientNotes || null,
         }),
       });
@@ -1006,10 +1027,11 @@ export function AppointmentForm({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="new-client-email">البريد الإلكتروني</Label>
+              <Label htmlFor="new-client-email">البريد الإلكتروني *</Label>
               <Input
                 id="new-client-email"
                 type="email"
+                required
                 value={newClientEmail}
                 onChange={(e) => setNewClientEmail(e.target.value)}
                 placeholder="client@email.com"
@@ -1019,10 +1041,13 @@ export function AppointmentForm({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="new-client-dob">تاريخ الميلاد</Label>
+              <Label htmlFor="new-client-dob">تاريخ الميلاد *</Label>
               <Input
                 id="new-client-dob"
                 type="date"
+                required
+                min={MIN_BIRTH_DATE}
+                max={todayStr}
                 value={newClientDob}
                 onChange={(e) => setNewClientDob(e.target.value)}
               />

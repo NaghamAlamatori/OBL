@@ -2,6 +2,7 @@ import {
   CalendarDays,
   Users,
   UserCheck,
+  UserCog,
   Scissors,
   BarChart3,
   Settings,
@@ -50,6 +51,13 @@ export const MAIN_NAV_ITEMS: NavItem[] = [
     shortLabel: "التقارير",
     icon: BarChart3,
     matchPrefix: "/reports",
+  },
+  {
+    href: "/users",
+    label: "المستخدمون",
+    shortLabel: "المستخدمون",
+    icon: UserCog,
+    matchPrefix: "/users",
   },
   {
     href: "/settings",

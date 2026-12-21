@@ -33,7 +33,11 @@ export function CalendarPage() {
 
   React.useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/calendar", { cache: "no-store", signal: controller.signal })
+    fetch("/api/calendar", {
+      cache: "no-store",
+      headers: { "Cache-Control": "no-cache", Pragma: "no-cache" },
+      signal: controller.signal,
+    })
       .then(async (res) => {
         const json = await res.json();
         if (!res.ok) throw new Error(json.error ?? "تعذر تحميل التقويم.");

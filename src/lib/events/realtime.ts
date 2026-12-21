@@ -6,7 +6,8 @@ export type SalonEntityChange =
   | "staff"
   | "clients"
   | "services"
-  | "settings";
+  | "settings"
+  | "users";
 
 export interface SalonChangeEvent {
   entity: SalonEntityChange;

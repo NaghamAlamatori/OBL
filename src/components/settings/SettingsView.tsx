@@ -90,6 +90,14 @@ export function SettingsView({
         return;
       }
 
+      if (data.settings) {
+        setLoungeName(data.settings.lounge_name);
+        setWorkStartTime(data.settings.work_start_time);
+        setWorkEndTime(data.settings.work_end_time);
+        setDefaultView(data.settings.default_calendar_view);
+        setSlotInterval(String(data.settings.slot_interval_minutes));
+      }
+
       broadcastSalonChange("settings");
       setSuccessMsg("تم حفظ إعدادات الصالون بنجاح.");
     } catch {

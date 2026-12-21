@@ -1,14 +1,27 @@
 import crypto from "node:crypto";
 import { z } from "zod";
-import { getDb } from "@/lib/db";
+import { getDb, type DbClient } from "@/lib/db";
 import { notifySalonChange } from "@/lib/events/realtime";
-import { normalizePhoneDigits } from "@/lib/utils";
+import {
+  getTodayIsoDate,
+  normalizePhoneDigits,
+  validateBirthDate,
+} from "@/lib/utils";
 import type { Client } from "@/types/database";
 
 const clientSchema = z.object({
-  full_name: z.string().trim().min(2, "اسم العميل مطلوب (حرفان على الأقل)."),
+  full_name: z
+    .string({
+      required_error: "اسم العميل مطلوب (حرفان على الأقل).",
+      invalid_type_error: "اسم العميل مطلوب (حرفان على الأقل).",
+    })
+    .trim()
+    .min(2, "اسم العميل مطلوب (حرفان على الأقل)."),
   mobile_number: z
-    .string()
+    .string({
+      required_error: "رقم الجوال مطلوب.",
+      invalid_type_error: "رقم الجوال مطلوب.",
+    })
     .trim()
     .min(6, "رقم الجوال مطلوب.")
     .refine(
@@ -16,17 +29,52 @@ const clientSchema = z.object({
       "رقم الجوال يجب أن يحتوي على ٦ أرقام على الأقل."
     ),
   email: z
-    .string()
+    .string({
+      required_error: "البريد الإلكتروني مطلوب.",
+      invalid_type_error: "البريد الإلكتروني مطلوب.",
+    })
     .trim()
-    .email("صيغة البريد الإلكتروني غير صحيحة.")
-    .optional()
-    .or(z.literal(""))
-    .nullable(),
-  date_of_birth: z.string().trim().optional().nullable(),
+    .min(1, "البريد الإلكتروني مطلوب.")
+    .email("صيغة البريد الإلكتروني غير صحيحة."),
+  date_of_birth: z
+    .string({
+      required_error: "تاريخ الميلاد مطلوب.",
+      invalid_type_error: "تاريخ الميلاد مطلوب.",
+    })
+    .trim()
+    .min(1, "تاريخ الميلاد مطلوب.")
+    .superRefine((val, ctx) => {
+      const err = validateBirthDate(val, "9999-12-31");
+      if (err) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: err,
+        });
+      }
+    }),
   notes: z.string().trim().optional().nullable(),
   admin_notes: z.string().trim().optional().nullable(),
   is_archived: z.boolean().optional().default(false),
 });
+
+const clientMetaPatchSchema = z.object({
+  admin_notes: z.string().trim().optional().nullable(),
+  is_archived: z.boolean().optional(),
+});
+
+async function assertValidBirthDateForSalon(
+  db: DbClient,
+  dateOfBirth: string
+): Promise<void> {
+  const settingsRow = await db.get<{ timezone?: string }>(
+    "SELECT timezone FROM salon_settings WHERE id = 1"
+  );
+  const today = getTodayIsoDate(settingsRow?.timezone);
+  const err = validateBirthDate(dateOfBirth, today);
+  if (err) {
+    throw new Error(err);
+  }
+}
 
 export type ClientInput = z.input<typeof clientSchema>;
 
@@ -194,6 +242,7 @@ export async function createClient(input: ClientInput): Promise<Client> {
   }
 
   const db = await getDb();
+  await assertValidBirthDateForSalon(db, parsed.date_of_birth);
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
 
@@ -207,8 +256,8 @@ export async function createClient(input: ClientInput): Promise<Client> {
       parsed.full_name,
       parsed.mobile_number,
       normalized,
-      parsed.email || null,
-      parsed.date_of_birth || null,
+      parsed.email,
+      parsed.date_of_birth,
       parsed.notes || null,
       parsed.is_archived ? 1 : 0,
       now,
@@ -227,6 +276,40 @@ export async function updateClient(
   const existing = await getClientById(id);
   if (!existing) {
     throw new Error("ملف العميل غير موجود.");
+  }
+
+  const isMetaOnlyUpdate =
+    input.full_name === undefined &&
+    input.mobile_number === undefined &&
+    input.email === undefined &&
+    input.date_of_birth === undefined &&
+    input.notes === undefined;
+
+  const db = await getDb();
+  const now = new Date().toISOString();
+
+  if (isMetaOnlyUpdate) {
+    const meta = clientMetaPatchSchema.parse(input);
+    const nextAdminNotes =
+      meta.admin_notes !== undefined
+        ? meta.admin_notes || null
+        : existing.admin_notes ?? null;
+    const nextArchived =
+      meta.is_archived !== undefined
+        ? meta.is_archived
+        : existing.is_archived;
+
+    await db.run(
+      `UPDATE clients SET
+        admin_notes = ?,
+        is_archived = ?,
+        updated_at = ?
+       WHERE id = ?`,
+      [nextAdminNotes, nextArchived ? 1 : 0, now, id]
+    );
+
+    notifySalonChange("clients");
+    return (await getClientById(id))!;
   }
 
   const parsed = clientSchema.parse({
@@ -248,6 +331,8 @@ export async function updateClient(
         : existing.is_archived,
   });
 
+  await assertValidBirthDateForSalon(db, parsed.date_of_birth);
+
   const normalized = normalizePhoneDigits(parsed.mobile_number);
   const duplicate = await findClientByNormalizedMobile(parsed.mobile_number);
   if (duplicate && duplicate.id !== id) {
@@ -255,9 +340,6 @@ export async function updateClient(
       `رقم الهاتف مستخدم بالفعل لعميل آخر (${duplicate.full_name}).`
     );
   }
-
-  const db = await getDb();
-  const now = new Date().toISOString();
 
   await db.run(
     `UPDATE clients SET
@@ -275,8 +357,8 @@ export async function updateClient(
       parsed.full_name,
       parsed.mobile_number,
       normalized,
-      parsed.email || null,
-      parsed.date_of_birth || null,
+      parsed.email,
+      parsed.date_of_birth,
       parsed.notes || null,
       parsed.admin_notes || null,
       parsed.is_archived ? 1 : 0,

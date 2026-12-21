@@ -21,7 +21,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { CurrencyText } from "@/components/ui/CurrencyText";
 import { broadcastSalonChange } from "@/hooks/useSalonRealtime";
 import { useAuth } from "@/contexts/AuthContext";
-import { formatNumber, toArabicDigits } from "@/lib/utils";
+import {
+  formatNumber,
+  MIN_BIRTH_DATE,
+  toArabicDigits,
+  validateBirthDate,
+} from "@/lib/utils";
 import type {
   AppointmentStatus,
   AppointmentWithRelations,
@@ -107,6 +112,21 @@ export function ClientProfileView({
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+
+    if (!email.trim()) {
+      setErrorMessage("البريد الإلكتروني مطلوب.");
+      return;
+    }
+    if (!dateOfBirth.trim()) {
+      setErrorMessage("تاريخ الميلاد مطلوب.");
+      return;
+    }
+    const dobError = validateBirthDate(dateOfBirth, today);
+    if (dobError) {
+      setErrorMessage(dobError);
+      return;
+    }
+
     setSaving(true);
     try {
       const res = await fetch(`/api/clients/${client.id}`, {
@@ -115,8 +135,8 @@ export function ClientProfileView({
         body: JSON.stringify({
           full_name: fullName,
           mobile_number: mobileNumber,
-          email: email || null,
-          date_of_birth: dateOfBirth || null,
+          email: email.trim(),
+          date_of_birth: dateOfBirth.trim(),
           notes: notes || null,
         }),
       });
@@ -186,7 +206,15 @@ export function ClientProfileView({
                 type="button"
                 variant="outline"
                 className="h-[42px]"
-                onClick={() => setEditOpen(true)}
+                onClick={() => {
+                  setFullName(client.full_name);
+                  setMobileNumber(client.mobile_number);
+                  setEmail(client.email ?? "");
+                  setDateOfBirth(client.date_of_birth ?? "");
+                  setNotes(client.notes ?? "");
+                  setErrorMessage(null);
+                  setEditOpen(true);
+                }}
               >
                 <Edit className="size-4 text-gold" />
                 <span>تعديل البيانات</span>
@@ -417,88 +445,94 @@ export function ClientProfileView({
         </Card>
       </div>
 
-      {/* Edit Dialog */}
-      <Dialog
-        open={editOpen}
-        onOpenChange={setEditOpen}
-        title="تعديل بيانات العميل"
-      >
-        <form onSubmit={handleSaveEdit} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="edit-client-name">الاسم الكامل *</Label>
-            <Input
-              id="edit-client-name"
-              required
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="edit-client-mobile">رقم الجوال *</Label>
-            <Input
-              id="edit-client-mobile"
-              required
-              value={mobileNumber}
-              onChange={(e) => setMobileNumber(e.target.value)}
-              dir="ltr"
-              className="text-end"
-            />
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      {/* Edit Dialog (Admin only) */}
+      {isAdmin && (
+        <Dialog
+          open={editOpen}
+          onOpenChange={setEditOpen}
+          title="تعديل بيانات العميل"
+        >
+          <form onSubmit={handleSaveEdit} className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="edit-client-email">البريد الإلكتروني</Label>
+              <Label htmlFor="edit-client-name">الاسم الكامل *</Label>
               <Input
-                id="edit-client-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                id="edit-client-name"
+                required
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-client-mobile">رقم الجوال *</Label>
+              <Input
+                id="edit-client-mobile"
+                required
+                value={mobileNumber}
+                onChange={(e) => setMobileNumber(e.target.value)}
                 dir="ltr"
                 className="text-end"
               />
             </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-client-email">البريد الإلكتروني *</Label>
+                <Input
+                  id="edit-client-email"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  dir="ltr"
+                  className="text-end"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-client-dob">تاريخ الميلاد *</Label>
+                <Input
+                  id="edit-client-dob"
+                  type="date"
+                  required
+                  min={MIN_BIRTH_DATE}
+                  max={today}
+                  value={dateOfBirth}
+                  onChange={(e) => setDateOfBirth(e.target.value)}
+                />
+              </div>
+            </div>
             <div className="space-y-1.5">
-              <Label htmlFor="edit-client-dob">تاريخ الميلاد</Label>
-              <Input
-                id="edit-client-dob"
-                type="date"
-                value={dateOfBirth}
-                onChange={(e) => setDateOfBirth(e.target.value)}
+              <Label htmlFor="edit-client-notes">ملاحظات</Label>
+              <Textarea
+                id="edit-client-notes"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
               />
             </div>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="edit-client-notes">ملاحظات</Label>
-            <Textarea
-              id="edit-client-notes"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-            />
-          </div>
 
-          {errorMessage && (
-            <div
-              role="alert"
-              className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-900"
-            >
-              {errorMessage}
+            {errorMessage && (
+              <div
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-900"
+              >
+                {errorMessage}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setEditOpen(false)}
+              >
+                إلغاء
+              </Button>
+              <Button type="submit" disabled={saving}>
+                {saving && <Loader2 className="size-4 animate-spin" />}
+                <span>حفظ التغييرات</span>
+              </Button>
             </div>
-          )}
-
-          <div className="flex items-center justify-end gap-2.5 pt-2">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setEditOpen(false)}
-            >
-              إلغاء
-            </Button>
-            <Button type="submit" disabled={saving}>
-              {saving && <Loader2 className="size-4 animate-spin" />}
-              <span>حفظ التغييرات</span>
-            </Button>
-          </div>
-        </form>
-      </Dialog>
+          </form>
+        </Dialog>
+      )}
     </div>
   );
 }

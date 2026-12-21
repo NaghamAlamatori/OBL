@@ -1,3 +1,15 @@
+export type UserRole = "admin" | "reception";
+
+export interface AppUser {
+  id: string;
+  username: string;
+  display_name: string;
+  role: UserRole;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
 export type HairLength = "short" | "medium" | "long" | "very_long";
 
 export type AppointmentStatus =

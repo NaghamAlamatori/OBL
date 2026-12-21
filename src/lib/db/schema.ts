@@ -1,4 +1,6 @@
+import crypto from "node:crypto";
 import type { DbClient } from "@/lib/db";
+import { hashPassword } from "@/lib/password";
 
 export const INITIAL_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -193,6 +195,20 @@ CREATE TABLE IF NOT EXISTS salon_settings (
   updated_at TEXT NOT NULL,
   CHECK (work_end_time > work_start_time)
 );
+
+-- 8. Application Users (login accounts & roles)
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  username TEXT NOT NULL UNIQUE CHECK (length(trim(username)) >= 3),
+  display_name TEXT NOT NULL CHECK (length(trim(display_name)) > 0),
+  password_hash TEXT NOT NULL CHECK (length(password_hash) > 0),
+  role TEXT NOT NULL DEFAULT 'reception' CHECK (role IN ('admin', 'reception')),
+  is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_users_role_active ON users (role, is_active);
 `;
 
 const MYSQL_SCHEMA_STATEMENTS: string[] = [
@@ -308,6 +324,18 @@ const MYSQL_SCHEMA_STATEMENTS: string[] = [
     admin_totp_enabled TINYINT(1) NOT NULL DEFAULT 0,
     admin_totp_secret TEXT,
     updated_at VARCHAR(32) NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS users (
+    id VARCHAR(36) PRIMARY KEY,
+    username VARCHAR(64) NOT NULL UNIQUE,
+    display_name VARCHAR(255) NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    role VARCHAR(16) NOT NULL DEFAULT 'reception',
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_at VARCHAR(32) NOT NULL,
+    updated_at VARCHAR(32) NOT NULL,
+    INDEX idx_users_role_active (role, is_active)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 ];
 
@@ -486,6 +514,56 @@ export async function runMigrations(db: DbClient): Promise<void> {
     await db.run(
       `${insertIgnoreVerb} INTO schema_migrations (version, applied_at) VALUES (?, ?)`,
       ["20261219_0007_admin_totp", now]
+    );
+  }
+
+  const usersMig = await db.get<{ applied?: number }>(
+    "SELECT 1 AS applied FROM schema_migrations WHERE version = ?",
+    ["20261221_0008_users_table"]
+  );
+
+  if (!usersMig?.applied) {
+    const existingUsersCount = await db.get<{ count: number }>(
+      "SELECT COUNT(*) AS count FROM users"
+    );
+    if (Number(existingUsersCount?.count ?? 0) === 0) {
+      const adminPassword = process.env.OLIVER_ADMIN_PASSWORD || "admin123";
+      const receptionPassword =
+        process.env.OLIVER_RECEPTION_PASSWORD || "reception123";
+
+      await db.run(
+        `${insertIgnoreVerb} INTO users (
+          id, username, display_name, password_hash, role, is_active, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, 1, ?, ?)`,
+        [
+          crypto.randomUUID(),
+          "admin",
+          "مدير النظام",
+          hashPassword(adminPassword),
+          "admin",
+          now,
+          now,
+        ]
+      );
+      await db.run(
+        `${insertIgnoreVerb} INTO users (
+          id, username, display_name, password_hash, role, is_active, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, 1, ?, ?)`,
+        [
+          crypto.randomUUID(),
+          "reception",
+          "الاستقبال",
+          hashPassword(receptionPassword),
+          "reception",
+          now,
+          now,
+        ]
+      );
+    }
+
+    await db.run(
+      `${insertIgnoreVerb} INTO schema_migrations (version, applied_at) VALUES (?, ?)`,
+      ["20261221_0008_users_table", now]
     );
   }
 }

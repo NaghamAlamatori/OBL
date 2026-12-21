@@ -74,6 +74,14 @@ import {
   toggleStaffActive,
   updateStaff,
 } from "@/lib/db/repositories/staff";
+import {
+  createUser,
+  deleteUser,
+  getUserById,
+  getUserByUsername,
+  listUsers,
+  updateUser,
+} from "@/lib/db/repositories/users";
 import type { AppointmentStatus } from "@/types/database";
 
 const STATUS_AR: Record<AppointmentStatus, string> = {
@@ -87,7 +95,11 @@ function sendJson(res: ServerResponse, status: number, data: unknown): void {
   const body = JSON.stringify(data);
   res.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": "no-store",
+    "Cache-Control": "no-store, no-cache, must-revalidate, private",
+    Pragma: "no-cache",
+    Expires: "0",
+    "X-LiteSpeed-Cache-Control": "no-cache",
+    Vary: "Cookie",
   });
   res.end(body);
 }
@@ -161,7 +173,7 @@ export async function handleApiRequest(
         return true;
       }
 
-      const user = verifyCredentials(
+      const user = await verifyCredentials(
         body.username ?? "",
         body.password ?? ""
       );
@@ -211,21 +223,48 @@ export async function handleApiRequest(
     }
 
     if (pathname === "/api/auth/me" && method === "GET") {
-      const user = getSessionUser(req);
-      if (!user) {
+      const tokenUser = getSessionUser(req);
+      if (!tokenUser) {
         sendJson(res, 401, { error: "غير مصرح. يرجى تسجيل الدخول." });
         return true;
       }
-      sendJson(res, 200, { user });
+      const dbUser = await getUserByUsername(tokenUser.username);
+      if (!dbUser || !dbUser.is_active) {
+        clearSessionCookie(res);
+        sendJson(res, 401, { error: "غير مصرح. يرجى تسجيل الدخول." });
+        return true;
+      }
+      sendJson(res, 200, {
+        user: {
+          username: dbUser.username,
+          role: dbUser.role,
+          displayName: dbUser.display_name,
+        },
+      });
       return true;
     }
 
     // Require authenticated session for all other /api/* routes
-    const sessionUser = getSessionUser(req);
-    if (!sessionUser) {
+    const rawSessionUser = getSessionUser(req);
+    if (!rawSessionUser) {
       sendJson(res, 401, { error: "يرجى تسجيل الدخول أولاً." });
       return true;
     }
+
+    const dbSessionUser = await getUserByUsername(rawSessionUser.username);
+    if (!dbSessionUser || !dbSessionUser.is_active) {
+      clearSessionCookie(res);
+      sendJson(res, 401, {
+        error: "الحساب غير نشط أو غير موجود. يرجى تسجيل الدخول.",
+      });
+      return true;
+    }
+
+    const sessionUser = {
+      username: dbSessionUser.username,
+      role: dbSessionUser.role,
+      displayName: dbSessionUser.display_name,
+    };
 
     // Sliding 1-hour inactivity session renewal
     if (pathname !== "/api/events") {
@@ -833,6 +872,59 @@ export async function handleApiRequest(
       });
       res.end(JSON.stringify(backup, null, 2));
       return true;
+    }
+
+    // 19. Users Management (Admin only via canReceptionAccess)
+    if (pathname === "/api/users") {
+      if (method === "GET") {
+        sendJson(res, 200, { users: await listUsers() });
+        return true;
+      }
+      if (method === "POST") {
+        const body = await readJsonBody(req);
+        const user = await createUser(body as Parameters<typeof createUser>[0]);
+        sendJson(res, 201, { user });
+        return true;
+      }
+    }
+
+    const userMatch = pathname.match(/^\/api\/users\/([^/]+)$/);
+    if (userMatch) {
+      const id = decodeURIComponent(userMatch[1]);
+      if (method === "GET") {
+        const user = await getUserById(id);
+        if (!user) {
+          sendJson(res, 404, { error: "حساب المستخدم غير موجود." });
+          return true;
+        }
+        sendJson(res, 200, { user });
+        return true;
+      }
+      if (method === "PATCH") {
+        const body = await readJsonBody(req);
+        const user = await updateUser(
+          id,
+          body as Parameters<typeof updateUser>[1],
+          sessionUser.username
+        );
+        if (id === dbSessionUser.id) {
+          setSessionCookie(
+            res,
+            createSessionToken({
+              username: user.username,
+              role: user.role,
+              displayName: user.display_name,
+            })
+          );
+        }
+        sendJson(res, 200, { user });
+        return true;
+      }
+      if (method === "DELETE") {
+        await deleteUser(id, sessionUser.username);
+        sendJson(res, 200, { success: true });
+        return true;
+      }
     }
 
     sendJson(res, 404, { error: "المسار غير موجود." });

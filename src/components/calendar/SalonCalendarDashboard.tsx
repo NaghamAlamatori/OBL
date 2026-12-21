@@ -211,7 +211,14 @@ export function SalonCalendarDashboard({
       setAppointments(data.appointments ?? []);
       setOffDays(data.offDays ?? []);
       setStaff(data.staff ?? []);
-      if (data.settings) setSettings(data.settings);
+      if (data.settings) {
+        setSettings((prev) => {
+          if (prev.default_calendar_view !== data.settings.default_calendar_view) {
+            setActiveView(data.settings.default_calendar_view);
+          }
+          return data.settings;
+        });
+      }
       if (data.stats) setStats(data.stats);
       if (data.today) setToday(data.today);
       if (Array.isArray(data.birthdaysToday)) {

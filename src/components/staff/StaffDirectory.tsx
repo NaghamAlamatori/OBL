@@ -21,7 +21,13 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { useShellContext } from "@/components/layout/ShellContext";
 import { DEFAULT_STAFF_PASTEL_COLOR, STAFF_CALENDAR_COLOR_PRESETS } from "@/lib/constants/colors";
 import { broadcastSalonChange } from "@/hooks/useSalonRealtime";
-import { cn, toArabicDigits } from "@/lib/utils";
+import {
+  cn,
+  getTodayIsoDate,
+  MIN_BIRTH_DATE,
+  toArabicDigits,
+  validateBirthDate,
+} from "@/lib/utils";
 import type { Staff } from "@/types/database";
 
 export function StaffDirectory({ initialStaff }: { initialStaff: Staff[] }) {
@@ -46,6 +52,7 @@ export function StaffDirectory({ initialStaff }: { initialStaff: Staff[] }) {
   const [saving, setSaving] = React.useState(false);
   const [togglingId, setTogglingId] = React.useState<string | null>(null);
   const [formError, setFormError] = React.useState<string | null>(null);
+  const maxBirthDate = React.useMemo(() => getTodayIsoDate(), []);
 
   React.useEffect(() => {
     setStaffLegend(
@@ -97,6 +104,15 @@ export function StaffDirectory({ initialStaff }: { initialStaff: Staff[] }) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
+
+    if (dateOfBirth.trim()) {
+      const dobError = validateBirthDate(dateOfBirth, maxBirthDate);
+      if (dobError) {
+        setFormError(dobError);
+        return;
+      }
+    }
+
     setSaving(true);
     try {
       const url = editingStaff
@@ -544,6 +560,8 @@ export function StaffDirectory({ initialStaff }: { initialStaff: Staff[] }) {
               <Input
                 id="staff-dob"
                 type="date"
+                min={MIN_BIRTH_DATE}
+                max={maxBirthDate}
                 value={dateOfBirth}
                 onChange={(e) => setDateOfBirth(e.target.value)}
               />
