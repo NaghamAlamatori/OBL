@@ -363,3 +363,157 @@ test("HTTP API: saved salon settings persist across logout and login with no-cac
   assert.equal(calData.settings.lounge_name, "OLIVER VIP");
   assert.equal(calData.settings.default_calendar_view, "timeGridDay");
 });
+
+test("HTTP API: /api/calendar exposes stats and birthdays only to admin, not reception", async () => {
+  const adminToken = createSessionToken({
+    username: "admin",
+    role: "admin",
+    displayName: "مدير النظام",
+  });
+  const receptionToken = createSessionToken({
+    username: "reception",
+    role: "reception",
+    displayName: "الاستقبال",
+  });
+
+  // Ensure at least one client has a birthday on a target date
+  const createRes = await fetch(`${baseUrl}/api/clients`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Cookie: `oliver_session=${encodeURIComponent(adminToken)}`,
+    },
+    body: JSON.stringify({
+      full_name: "عيد ميلاد",
+      mobile_number: "0556667788",
+      email: "bday@example.com",
+      date_of_birth: "1999-03-10",
+    }),
+  });
+  assert.equal(createRes.status, 201);
+
+  const adminCalRes = await fetch(
+    `${baseUrl}/api/calendar?birthdayDate=2026-03-10`,
+    {
+      headers: { Cookie: `oliver_session=${encodeURIComponent(adminToken)}` },
+    }
+  );
+  assert.equal(adminCalRes.status, 200);
+  const adminCal = await adminCalRes.json();
+  assert.ok(adminCal.stats !== null && typeof adminCal.stats === "object");
+  assert.ok(Array.isArray(adminCal.birthdaysToday));
+  assert.ok(
+    adminCal.birthdaysToday.some(
+      (b: { full_name: string }) => b.full_name === "عيد ميلاد"
+    )
+  );
+
+  const recCalRes = await fetch(
+    `${baseUrl}/api/calendar?birthdayDate=2026-03-10`,
+    {
+      headers: {
+        Cookie: `oliver_session=${encodeURIComponent(receptionToken)}`,
+      },
+    }
+  );
+  assert.equal(recCalRes.status, 200);
+  const recCal = await recCalRes.json();
+  assert.equal(recCal.stats, null);
+  assert.deepEqual(recCal.birthdaysToday, []);
+});
+
+test("HTTP API: admin can manage staff working schedules & breaks; reception is blocked from editing", async () => {
+  const adminToken = createSessionToken({
+    username: "admin",
+    role: "admin",
+    displayName: "مدير النظام",
+  });
+  const receptionToken = createSessionToken({
+    username: "reception",
+    role: "reception",
+    displayName: "الاستقبال",
+  });
+  const adminCookie = `oliver_session=${encodeURIComponent(adminToken)}`;
+  const receptionCookie = `oliver_session=${encodeURIComponent(receptionToken)}`;
+
+  const staffCreateRes = await fetch(`${baseUrl}/api/staff`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: adminCookie },
+    body: JSON.stringify({ full_name: "موظفة الجدول" }),
+  });
+  assert.equal(staffCreateRes.status, 201);
+  const { staff } = await staffCreateRes.json();
+
+  // Reception cannot modify schedule or add breaks
+  const recSchedRes = await fetch(`${baseUrl}/api/staff/${staff.id}/schedule`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", Cookie: receptionCookie },
+    body: JSON.stringify({ days: [] }),
+  });
+  assert.equal(recSchedRes.status, 403);
+
+  const recBreakRes = await fetch(`${baseUrl}/api/staff/${staff.id}/breaks`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: receptionCookie },
+    body: JSON.stringify({
+      break_date: "2026-12-28",
+      start_time: "13:00",
+      end_time: "14:00",
+    }),
+  });
+  assert.equal(recBreakRes.status, 403);
+
+  // Admin sets weekly schedule & adds break
+  const saveSchedRes = await fetch(`${baseUrl}/api/staff/${staff.id}/schedule`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", Cookie: adminCookie },
+    body: JSON.stringify({
+      days: [
+        {
+          day_of_week: 1,
+          is_working: true,
+          start_time: "10:00",
+          end_time: "19:00",
+          break_start_time: "13:00",
+          break_end_time: "14:00",
+        },
+      ],
+    }),
+  });
+  assert.equal(saveSchedRes.status, 200);
+
+  const addBreakRes = await fetch(`${baseUrl}/api/staff/${staff.id}/breaks`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: adminCookie },
+    body: JSON.stringify({
+      break_date: "2026-12-28",
+      start_time: "16:00",
+      end_time: "16:30",
+      notes: "استراحة خاصة",
+    }),
+  });
+  assert.equal(addBreakRes.status, 201);
+  const { staffBreak } = await addBreakRes.json();
+
+  // Calendar exposes staffSchedules & staffBreaks for rendering
+  const calRes = await fetch(`${baseUrl}/api/calendar`, {
+    headers: { Cookie: receptionCookie },
+  });
+  assert.equal(calRes.status, 200);
+  const calData = await calRes.json();
+  assert.ok(Array.isArray(calData.staffSchedules));
+  assert.ok(Array.isArray(calData.staffBreaks));
+  assert.ok(
+    calData.staffBreaks.some((b: { id: string }) => b.id === staffBreak.id)
+  );
+
+  // Admin deletes break
+  const delBreakRes = await fetch(
+    `${baseUrl}/api/staff-breaks/${staffBreak.id}`,
+    {
+      method: "DELETE",
+      headers: { Cookie: adminCookie },
+    }
+  );
+  assert.equal(delBreakRes.status, 200);
+});

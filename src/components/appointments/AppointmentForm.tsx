@@ -51,6 +51,7 @@ interface AppointmentFormProps {
   settings: SalonSettings;
   initialDate?: string;
   initialTime?: string;
+  initialStaffId?: string;
   initialMode?: "appointment" | "offday";
   existingAppointment?: AppointmentWithRelations | null;
 }
@@ -61,6 +62,7 @@ export function AppointmentForm({
   settings,
   initialDate,
   initialTime,
+  initialStaffId,
   initialMode = "appointment",
   existingAppointment,
 }: AppointmentFormProps) {
@@ -114,7 +116,7 @@ export function AppointmentForm({
       settings.work_start_time.slice(0, 5)
   );
   const [staffId, setStaffId] = React.useState(
-    existingAppointment?.staff_id ?? ""
+    existingAppointment?.staff_id ?? initialStaffId ?? ""
   );
 
   // Services & pricing

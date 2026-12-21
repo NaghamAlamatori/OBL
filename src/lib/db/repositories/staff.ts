@@ -226,6 +226,8 @@ export async function deleteStaff(id: string): Promise<void> {
     );
   }
 
+  await db.run("DELETE FROM staff_schedules WHERE staff_id = ?", [id]);
+  await db.run("DELETE FROM staff_breaks WHERE staff_id = ?", [id]);
   await db.run("DELETE FROM staff_off_days WHERE staff_id = ?", [id]);
   await db.run("DELETE FROM staff WHERE id = ?", [id]);
   notifySalonChange("staff");

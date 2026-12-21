@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { z } from "zod";
 import { getDb, withTransaction } from "@/lib/db";
+import { getDayOfWeekFromIsoDate } from "@/lib/db/repositories/staffSchedules";
 import { notifySalonChange } from "@/lib/events/realtime";
 import type {
   AppointmentService,
@@ -60,7 +61,7 @@ export function computeEndTime(
 
 export interface AvailabilityResult {
   available: boolean;
-  reason?: "off_day" | "time_overlap";
+  reason?: "off_day" | "outside_schedule" | "break_time" | "time_overlap";
   message?: string;
   conflictingAppointment?: {
     id: string;
@@ -104,6 +105,78 @@ export async function checkAppointmentAvailability(params: {
       reason: "off_day",
       message: `الموظف في يوم عطلة بتاريخ ${params.date} (من ${offDay.start_date} إلى ${offDay.end_date}).`,
       conflictingOffDay: offDay,
+    };
+  }
+
+  const dayOfWeek = getDayOfWeekFromIsoDate(params.date);
+  const schedule = await db.get<{
+    is_working: number;
+    start_time: string;
+    end_time: string;
+    break_start_time: string | null;
+    break_end_time: string | null;
+  }>(
+    `SELECT is_working, start_time, end_time, break_start_time, break_end_time
+     FROM staff_schedules
+     WHERE staff_id = ? AND day_of_week = ?
+     LIMIT 1`,
+    [params.staffId, dayOfWeek]
+  );
+
+  if (schedule) {
+    if (!schedule.is_working) {
+      return {
+        available: false,
+        reason: "outside_schedule",
+        message: "الموظف لا يعمل في هذا اليوم حسب جدول العمل الأسبوعي.",
+      };
+    }
+
+    if (
+      params.startTime < schedule.start_time ||
+      params.endTime > schedule.end_time
+    ) {
+      return {
+        available: false,
+        reason: "outside_schedule",
+        message: `وقت الموعد خارج ساعات عمل الموظف (${schedule.start_time} - ${schedule.end_time}).`,
+      };
+    }
+
+    if (
+      schedule.break_start_time &&
+      schedule.break_end_time &&
+      params.startTime < schedule.break_end_time &&
+      params.endTime > schedule.break_start_time
+    ) {
+      return {
+        available: false,
+        reason: "break_time",
+        message: `الوقت المختار يتعارض مع فترة استراحة الموظف (${schedule.break_start_time} - ${schedule.break_end_time}).`,
+      };
+    }
+  }
+
+  const staffBreak = await db.get<{
+    start_time: string;
+    end_time: string;
+    notes: string | null;
+  }>(
+    `SELECT start_time, end_time, notes
+     FROM staff_breaks
+     WHERE staff_id = ?
+       AND break_date = ?
+       AND start_time < ?
+       AND end_time > ?
+     LIMIT 1`,
+    [params.staffId, params.date, params.endTime, params.startTime]
+  );
+
+  if (staffBreak) {
+    return {
+      available: false,
+      reason: "break_time",
+      message: `الوقت المختار يتعارض مع استراحة مسجلة للموظف (${staffBreak.start_time} - ${staffBreak.end_time}).`,
     };
   }
 

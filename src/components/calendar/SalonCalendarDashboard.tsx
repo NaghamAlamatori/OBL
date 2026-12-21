@@ -39,6 +39,7 @@ import { Input } from "@/components/ui/input";
 import { useShellContext } from "@/components/layout/ShellContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSalonRealtime } from "@/hooks/useSalonRealtime";
+import { DayStaffTimeGrid } from "@/components/calendar/DayStaffTimeGrid";
 import { CurrencyText } from "@/components/ui/CurrencyText";
 import { getPastelCardStyles } from "@/lib/constants/colors";
 import { cn, formatNumber, toArabicDigits } from "@/lib/utils";
@@ -48,7 +49,9 @@ import type {
   CalendarViewType,
   SalonSettings,
   Staff,
+  StaffBreak,
   StaffOffDay,
+  StaffScheduleDay,
 } from "@/types/database";
 
 interface DashboardStats {
@@ -68,8 +71,10 @@ interface SalonCalendarDashboardProps {
   initialAppointments: AppointmentWithRelations[];
   initialOffDays: StaffOffDay[];
   initialStaff: Staff[];
+  initialStaffSchedules?: StaffScheduleDay[];
+  initialStaffBreaks?: StaffBreak[];
   initialSettings: SalonSettings;
-  initialStats: DashboardStats;
+  initialStats: DashboardStats | null;
   initialToday: string;
   initialBirthdaysToday?: BirthdayItem[];
 }
@@ -118,6 +123,8 @@ export function SalonCalendarDashboard({
   initialAppointments,
   initialOffDays,
   initialStaff,
+  initialStaffSchedules = [],
+  initialStaffBreaks = [],
   initialSettings,
   initialStats,
   initialToday,
@@ -134,8 +141,13 @@ export function SalonCalendarDashboard({
     React.useState<AppointmentWithRelations[]>(initialAppointments);
   const [offDays, setOffDays] = React.useState<StaffOffDay[]>(initialOffDays);
   const [staff, setStaff] = React.useState<Staff[]>(initialStaff);
+  const [staffSchedules, setStaffSchedules] = React.useState<StaffScheduleDay[]>(
+    initialStaffSchedules
+  );
+  const [staffBreaks, setStaffBreaks] =
+    React.useState<StaffBreak[]>(initialStaffBreaks);
   const [settings, setSettings] = React.useState<SalonSettings>(initialSettings);
-  const [stats, setStats] = React.useState<DashboardStats>(initialStats);
+  const [stats, setStats] = React.useState<DashboardStats | null>(initialStats);
   const [today, setToday] = React.useState<string>(initialToday);
   const [birthdayDate, setBirthdayDate] = React.useState<string>(initialToday);
   const [birthdaysToday, setBirthdaysToday] = React.useState<BirthdayItem[]>(
@@ -211,6 +223,12 @@ export function SalonCalendarDashboard({
       setAppointments(data.appointments ?? []);
       setOffDays(data.offDays ?? []);
       setStaff(data.staff ?? []);
+      if (Array.isArray(data.staffSchedules)) {
+        setStaffSchedules(data.staffSchedules);
+      }
+      if (Array.isArray(data.staffBreaks)) {
+        setStaffBreaks(data.staffBreaks);
+      }
       if (data.settings) {
         setSettings((prev) => {
           if (prev.default_calendar_view !== data.settings.default_calendar_view) {
@@ -219,7 +237,7 @@ export function SalonCalendarDashboard({
           return data.settings;
         });
       }
-      if (data.stats) setStats(data.stats);
+      if (data.stats !== undefined) setStats(data.stats);
       if (data.today) setToday(data.today);
       if (Array.isArray(data.birthdaysToday)) {
         setBirthdaysToday(data.birthdaysToday);
@@ -266,6 +284,39 @@ export function SalonCalendarDashboard({
       return staffName.includes(q) || (off.notes?.toLowerCase().includes(q) ?? false);
     });
   }, [offDays, selectedStaffId, debouncedSearch]);
+
+  const filteredStaffBreaks = React.useMemo(() => {
+    const q = debouncedSearch.toLowerCase();
+    return staffBreaks.filter((brk) => {
+      if (selectedStaffId !== "all" && brk.staff_id !== selectedStaffId) {
+        return false;
+      }
+      if (!q) return true;
+      const staffName = brk.staff?.full_name?.toLowerCase() ?? "";
+      return staffName.includes(q) || (brk.notes?.toLowerCase().includes(q) ?? false);
+    });
+  }, [staffBreaks, selectedStaffId, debouncedSearch]);
+
+  const visibleDayStaff = React.useMemo(() => {
+    if (selectedStaffId !== "all") {
+      return staff.filter((s) => s.id === selectedStaffId);
+    }
+    const dayApptStaffIds = new Set(
+      filteredAppointments
+        .filter((a) => a.appointment_date === selectedDate)
+        .map((a) => a.staff_id)
+    );
+    const dayOffStaffIds = new Set(
+      filteredOffDays
+        .filter(
+          (o) => selectedDate >= o.start_date && selectedDate <= o.end_date
+        )
+        .map((o) => o.staff_id)
+    );
+    return staff.filter(
+      (s) => s.is_active || dayApptStaffIds.has(s.id) || dayOffStaffIds.has(s.id)
+    );
+  }, [staff, selectedStaffId, filteredAppointments, filteredOffDays, selectedDate]);
 
   // Sync FullCalendar view when activeView changes
   React.useEffect(() => {
@@ -323,8 +374,27 @@ export function SalonCalendarDashboard({
       },
     }));
 
-    return [...offDayEvents, ...apptEvents];
-  }, [filteredAppointments, filteredOffDays]);
+    const breakEvents: EventInput[] = filteredStaffBreaks.map((brk) => ({
+      id: `break:${brk.id}`,
+      title: `استراحة • ${brk.staff?.full_name ?? "موظف"}`,
+      start: `${brk.break_date}T${brk.start_time}:00`,
+      end: `${brk.break_date}T${brk.end_time}:00`,
+      color: "#F3EFEA",
+      backgroundColor: "#F3EFEA",
+      borderColor: "#D4C8B9",
+      textColor: "#6B5E52",
+      classNames: ["oliver-fc-event"],
+      extendedProps: {
+        kind: "break",
+        staffBreak: brk,
+        cardBg: "#F3EFEA",
+        cardBorder: "#D4C8B9",
+        accentBar: "#A77A43",
+      },
+    }));
+
+    return [...offDayEvents, ...breakEvents, ...apptEvents];
+  }, [filteredAppointments, filteredOffDays, filteredStaffBreaks]);
 
   const handleDateClick = (info: DateClickInfo) => {
     const dateStr = info.dateStr.slice(0, 10);
@@ -340,12 +410,15 @@ export function SalonCalendarDashboard({
       kind?: string;
       appointment?: AppointmentWithRelations;
       offDay?: StaffOffDay;
+      staffBreak?: StaffBreak;
     };
     if (props.kind === "appointment" && props.appointment) {
       setConfirmDeleteOpen(false);
       setViewingAppointment(props.appointment);
     } else if (props.kind === "offday" && props.offDay) {
       navigate(`/off-days/${props.offDay.id}/edit`);
+    } else if (props.kind === "break" && props.staffBreak && isAdmin) {
+      navigate(`/staff/${props.staffBreak.staff_id}#schedule`);
     }
   };
 
@@ -355,16 +428,27 @@ export function SalonCalendarDashboard({
 
   const handleNav = (action: "prev" | "next" | "today") => {
     const api = calendarRef.current?.getApi();
+    const formatFcDate = (dt: Date) =>
+      `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+
     if (action === "prev") {
-      api?.prev();
-      setSelectedDate((d) =>
-        addDaysToIsoDate(d, activeView === "timeGridDay" ? -1 : -7)
-      );
+      if (api) {
+        api.prev();
+        setSelectedDate(formatFcDate(api.getDate()));
+      } else {
+        setSelectedDate((d) =>
+          addDaysToIsoDate(d, activeView === "timeGridDay" ? -1 : -7)
+        );
+      }
     } else if (action === "next") {
-      api?.next();
-      setSelectedDate((d) =>
-        addDaysToIsoDate(d, activeView === "timeGridDay" ? 1 : 7)
-      );
+      if (api) {
+        api.next();
+        setSelectedDate(formatFcDate(api.getDate()));
+      } else {
+        setSelectedDate((d) =>
+          addDaysToIsoDate(d, activeView === "timeGridDay" ? 1 : 7)
+        );
+      }
     } else {
       api?.today();
       setSelectedDate(today);
@@ -382,7 +466,25 @@ export function SalonCalendarDashboard({
       kind?: string;
       appointment?: AppointmentWithRelations;
       offDay?: StaffOffDay;
+      staffBreak?: StaffBreak;
     };
+
+    if (props.kind === "break" && props.staffBreak) {
+      const brk = props.staffBreak;
+      return (
+        <div className="flex h-full w-full flex-col gap-0.5 px-2.5 py-1.5 text-start leading-snug text-[var(--text-primary)]">
+          <span className="truncate text-[11px] font-semibold text-[var(--text-muted)]">
+            استراحة • {brk.staff?.full_name ?? "موظف"}
+          </span>
+          <span className="truncate text-[10px] tabular-nums text-[var(--text-muted)]">
+            <bdi dir="ltr">
+              {toArabicDigits(brk.start_time)} - {toArabicDigits(brk.end_time)}
+            </bdi>
+            {brk.notes ? ` • ${brk.notes}` : ""}
+          </span>
+        </div>
+      );
+    }
 
     if (props.kind === "offday" && props.offDay) {
       return (
@@ -475,187 +577,191 @@ export function SalonCalendarDashboard({
         </div>
       </header>
 
-      {/* Compact Statistics Strip (§7) — clickable cards */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <button
-          type="button"
-          onClick={() => {
-            setActiveView("timeGridDay");
-            handleJumpToDate(today);
-          }}
-          className="cursor-pointer rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-start shadow-[var(--shadow-card)] transition-colors duration-150 hover:border-[var(--primary)]"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[var(--text-muted)]">
-              مواعيد اليوم
-            </span>
-            <CalendarDays
-              className="size-4 shrink-0 text-[var(--primary)]"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-          </div>
-          <p className="mt-1.5 text-[22px] font-semibold leading-none tabular-nums text-[var(--text-primary)]">
-            {formatNumber(stats.todayAppointmentsCount)}
-          </p>
-          <p className="mt-1.5 text-[11px] text-[var(--text-muted)]">
-            الجدول اليومي
-          </p>
-        </button>
-
-        <Link
-          to="/clients"
-          className="block rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-card)] transition-colors duration-150 hover:border-[var(--primary)]"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[var(--text-muted)]">
-              عملاء جدد
-            </span>
-            <Users
-              className="size-4 shrink-0 text-[var(--primary)]"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-          </div>
-          <p className="mt-1.5 text-[22px] font-semibold leading-none tabular-nums text-[var(--text-primary)]">
-            {formatNumber(stats.newClientsThisWeek)}
-          </p>
-          <span className="mt-1.5 inline-block text-[11px] font-medium text-[var(--bronze)]">
-            هذا الأسبوع
-          </span>
-        </Link>
-
-        <Link
-          to={isAdmin ? "/reports" : "/"}
-          className="block rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-card)] transition-colors duration-150 hover:border-[var(--primary)]"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[var(--text-muted)]">
-              الإيرادات المتوقعة
-            </span>
-            <Coins
-              className="size-4 shrink-0 text-[var(--primary)]"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-          </div>
-          <p className="mt-1.5 text-[20px] font-semibold leading-none tabular-nums text-[var(--text-primary)] sm:text-[22px]">
-            <CurrencyText
-              amount={stats.expectedTodayRevenue}
-              symbol={settings.currency_symbol}
-            />
-          </p>
-          <p className="mt-1.5 text-[11px] text-[var(--text-muted)]">
-            مواعيد اليوم بعد الخصم
-          </p>
-        </Link>
-
-        <Link
-          to={isAdmin ? "/staff" : "/"}
-          className="block rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-card)] transition-colors duration-150 hover:border-[var(--primary)]"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[var(--text-muted)]">
-              الموظفون بإجازة
-            </span>
-            <CalendarOff
-              className="size-4 shrink-0 text-[var(--primary)]"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-          </div>
-          <p className="mt-1.5 text-[22px] font-semibold leading-none tabular-nums text-[var(--text-primary)]">
-            {formatNumber(stats.staffOffTodayCount)}
-          </p>
-          <span className="mt-1.5 inline-block text-[11px] font-medium text-[var(--bronze)]">
-            اليوم
-          </span>
-        </Link>
-      </div>
-
-      {/* Birthdays Card (Clients & Staff) — slim inline strip when empty */}
-      <div
-        className={cn(
-          "rounded-[10px] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-card)]",
-          birthdaysToday.length === 0 ? "px-3.5 py-2" : "px-4 py-3"
-        )}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Cake
-              className="size-4 shrink-0 text-[var(--primary)]"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-            <h2 className="text-xs font-semibold text-[var(--text-primary)]">
-              {birthdayDate === today ? "أعياد ميلاد اليوم" : "أعياد الميلاد"}
-            </h2>
-            <Badge variant="default" className="tabular-nums">
-              {formatNumber(birthdaysToday.length)}
-            </Badge>
-            {birthdaysToday.length === 0 && (
-              <span className="text-[11px] text-[var(--text-muted)]">
-                — لا توجد أعياد ميلاد
+      {/* Compact Statistics Strip (§7) — Admin only */}
+      {isAdmin && stats && (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveView("timeGridDay");
+              handleJumpToDate(today);
+            }}
+            className="cursor-pointer rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-start shadow-[var(--shadow-card)] transition-colors duration-150 hover:border-[var(--primary)]"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-[var(--text-muted)]">
+                مواعيد اليوم
               </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                const input = birthdayInputRef.current;
-                if (!input) return;
-                if (typeof input.showPicker === "function") {
-                  input.showPicker();
-                } else {
-                  input.click();
-                }
-              }}
-              className="relative inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-[11px] font-medium tabular-nums text-[var(--text-primary)] hover:bg-[var(--surface-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
-            >
-              <CalendarDays className="size-3 text-[var(--primary)]" aria-hidden="true" />
-              <span className="bidi-ltr">{toArabicDigits(birthdayDate)}</span>
-              <input
-                ref={birthdayInputRef}
-                type="date"
-                value={birthdayDate}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  if (!next) return;
-                  setBirthdayDate(next);
-                  void fetchCalendarData(next);
-                }}
-                aria-label="اختيار تاريخ أعياد الميلاد"
-                className="pointer-events-none absolute inset-0 h-full w-full opacity-0"
+              <CalendarDays
+                className="size-4 shrink-0 text-[var(--primary)]"
+                strokeWidth={1.75}
+                aria-hidden="true"
               />
-            </button>
-          </div>
-        </div>
+            </div>
+            <p className="mt-1.5 text-[22px] font-semibold leading-none tabular-nums text-[var(--text-primary)]">
+              {formatNumber(stats.todayAppointmentsCount)}
+            </p>
+            <p className="mt-1.5 text-[11px] text-[var(--text-muted)]">
+              الجدول اليومي
+            </p>
+          </button>
 
-        {birthdaysToday.length > 0 && (
-          <div className="mt-2.5 flex flex-wrap gap-2">
-            {birthdaysToday.map((item) => (
-              <Link
-                key={`${item.kind}-${item.id}`}
-                to={
-                  item.kind === "client"
-                    ? `/clients/${item.id}`
-                    : `/staff/${item.id}`
-                }
-                className="inline-flex items-center gap-2 rounded-[8px] border border-[var(--border)] bg-[var(--background)]/60 px-3 py-1.5 text-xs transition-colors duration-150 hover:bg-[var(--primary-soft)]"
+          <Link
+            to="/clients"
+            className="block rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-card)] transition-colors duration-150 hover:border-[var(--primary)]"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-[var(--text-muted)]">
+                عملاء جدد
+              </span>
+              <Users
+                className="size-4 shrink-0 text-[var(--primary)]"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+            </div>
+            <p className="mt-1.5 text-[22px] font-semibold leading-none tabular-nums text-[var(--text-primary)]">
+              {formatNumber(stats.newClientsThisWeek)}
+            </p>
+            <span className="mt-1.5 inline-block text-[11px] font-medium text-[var(--bronze)]">
+              هذا الأسبوع
+            </span>
+          </Link>
+
+          <Link
+            to="/reports"
+            className="block rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-card)] transition-colors duration-150 hover:border-[var(--primary)]"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-[var(--text-muted)]">
+                الإيرادات المتوقعة
+              </span>
+              <Coins
+                className="size-4 shrink-0 text-[var(--primary)]"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+            </div>
+            <p className="mt-1.5 text-[20px] font-semibold leading-none tabular-nums text-[var(--text-primary)] sm:text-[22px]">
+              <CurrencyText
+                amount={stats.expectedTodayRevenue}
+                symbol={settings.currency_symbol}
+              />
+            </p>
+            <p className="mt-1.5 text-[11px] text-[var(--text-muted)]">
+              مواعيد اليوم بعد الخصم
+            </p>
+          </Link>
+
+          <Link
+            to="/staff"
+            className="block rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-card)] transition-colors duration-150 hover:border-[var(--primary)]"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-[var(--text-muted)]">
+                الموظفون بإجازة
+              </span>
+              <CalendarOff
+                className="size-4 shrink-0 text-[var(--primary)]"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+            </div>
+            <p className="mt-1.5 text-[22px] font-semibold leading-none tabular-nums text-[var(--text-primary)]">
+              {formatNumber(stats.staffOffTodayCount)}
+            </p>
+            <span className="mt-1.5 inline-block text-[11px] font-medium text-[var(--bronze)]">
+              اليوم
+            </span>
+          </Link>
+        </div>
+      )}
+
+      {/* Birthdays Card (Clients & Staff) — Admin only */}
+      {isAdmin && (
+        <div
+          className={cn(
+            "rounded-[10px] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-card)]",
+            birthdaysToday.length === 0 ? "px-3.5 py-2" : "px-4 py-3"
+          )}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Cake
+                className="size-4 shrink-0 text-[var(--primary)]"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <h2 className="text-xs font-semibold text-[var(--text-primary)]">
+                {birthdayDate === today ? "أعياد ميلاد اليوم" : "أعياد الميلاد"}
+              </h2>
+              <Badge variant="default" className="tabular-nums">
+                {formatNumber(birthdaysToday.length)}
+              </Badge>
+              {birthdaysToday.length === 0 && (
+                <span className="text-[11px] text-[var(--text-muted)]">
+                  — لا توجد أعياد ميلاد
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const input = birthdayInputRef.current;
+                  if (!input) return;
+                  if (typeof input.showPicker === "function") {
+                    input.showPicker();
+                  } else {
+                    input.click();
+                  }
+                }}
+                className="relative inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-[11px] font-medium tabular-nums text-[var(--text-primary)] hover:bg-[var(--surface-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
               >
-                <span className="font-medium text-[var(--text-primary)]">
-                  {item.full_name}
-                </span>
-                <span className="rounded-[4px] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">
-                  {item.kind === "client" ? "عميل" : "موظف"}
-                </span>
-              </Link>
-            ))}
+                <CalendarDays className="size-3 text-[var(--primary)]" aria-hidden="true" />
+                <span className="bidi-ltr">{toArabicDigits(birthdayDate)}</span>
+                <input
+                  ref={birthdayInputRef}
+                  type="date"
+                  value={birthdayDate}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    if (!next) return;
+                    setBirthdayDate(next);
+                    void fetchCalendarData(next);
+                  }}
+                  aria-label="اختيار تاريخ أعياد الميلاد"
+                  className="pointer-events-none absolute inset-0 h-full w-full opacity-0"
+                />
+              </button>
+            </div>
           </div>
-        )}
-      </div>
+
+          {birthdaysToday.length > 0 && (
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {birthdaysToday.map((item) => (
+                <Link
+                  key={`${item.kind}-${item.id}`}
+                  to={
+                    item.kind === "client"
+                      ? `/clients/${item.id}`
+                      : `/staff/${item.id}`
+                  }
+                  className="inline-flex items-center gap-2 rounded-[8px] border border-[var(--border)] bg-[var(--background)]/60 px-3 py-1.5 text-xs transition-colors duration-150 hover:bg-[var(--primary-soft)]"
+                >
+                  <span className="font-medium text-[var(--text-primary)]">
+                    {item.full_name}
+                  </span>
+                  <span className="rounded-[4px] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">
+                    {item.kind === "client" ? "عميل" : "موظف"}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Main Calendar Workspace (§8) */}
       <Card className="overflow-hidden">
@@ -674,7 +780,8 @@ export function SalonCalendarDashboard({
                   <ChevronRight className="size-4" aria-hidden="true" />
                 </button>
                 <span className="min-w-[110px] px-2.5 text-center text-xs font-semibold tabular-nums text-[var(--text-primary)]">
-                  {isMobile && activeView !== "dayGridMonth"
+                  {(isMobile && activeView !== "dayGridMonth") ||
+                  activeView === "timeGridDay"
                     ? formatArabicShortDate(selectedDate)
                     : calendarTitle || formatArabicShortDate(selectedDate)}
                 </span>
@@ -860,6 +967,40 @@ export function SalonCalendarDashboard({
                       </Link>
                     </div>
 
+                    {activeView === "timeGridDay" && visibleDayStaff.length > 0 && (
+                      <div className="mb-3 flex flex-wrap items-center gap-1.5 border-b border-[var(--border)]/70 pb-2.5">
+                        {visibleDayStaff.map((member) => {
+                          const staffCount = dayAppointments.filter(
+                            (a) => a.staff_id === member.id
+                          ).length;
+                          const staffOff = dayOffDays.some(
+                            (o) => o.staff_id === member.id
+                          );
+                          return (
+                            <span
+                              key={member.id}
+                              className={cn(
+                                "inline-flex items-center gap-1.5 rounded-[6px] border px-2 py-1 text-[11px] font-medium",
+                                staffOff
+                                  ? "border-[var(--off-day)] bg-[var(--off-day-surface)] text-[var(--text-muted)]"
+                                  : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)]"
+                              )}
+                            >
+                              <span
+                                className="size-2 shrink-0 rounded-full border border-black/10"
+                                style={{ backgroundColor: member.calendar_color }}
+                                aria-hidden="true"
+                              />
+                              <span>{member.full_name}</span>
+                              <span className="text-[10px] tabular-nums text-[var(--text-muted)]">
+                                ({staffOff ? "إجازة" : toArabicDigits(staffCount)})
+                              </span>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+
                     {dayOffDays.length > 0 && (
                       <div className="mb-2.5 space-y-2">
                         {dayOffDays.map((off) => (
@@ -962,6 +1103,31 @@ export function SalonCalendarDashboard({
                 );
               })}
             </div>
+          ) : activeView === "timeGridDay" ? (
+            /* Per-Staff Column Day View (Desktop & Tablet) */
+            <DayStaffTimeGrid
+              selectedDate={selectedDate}
+              today={today}
+              staff={visibleDayStaff}
+              appointments={filteredAppointments}
+              offDays={filteredOffDays}
+              staffSchedules={staffSchedules}
+              staffBreaks={filteredStaffBreaks}
+              settings={settings}
+              statusBadgeMap={STATUS_BADGE_MAP}
+              onSelectAppointment={(appt) => {
+                setConfirmDeleteOpen(false);
+                setViewingAppointment(appt);
+              }}
+              onClickSlot={(memberId, timeStr) =>
+                navigate(
+                  `/appointments/new?date=${selectedDate}&time=${timeStr}&staffId=${encodeURIComponent(memberId)}`
+                )
+              }
+              onClickOffDay={(offDayId) =>
+                navigate(`/off-days/${offDayId}/edit`)
+              }
+            />
           ) : (
             /* FullCalendar Standard (Desktop, Tablet, and Mobile Month View) */
             <div className="oliver-fc">
@@ -975,6 +1141,7 @@ export function SalonCalendarDashboard({
                   listPlugin,
                 ]}
                 initialView={activeView}
+                initialDate={selectedDate}
                 locale={{ ...arSaLocale, code: "ar-u-nu-latn" }}
                 direction="rtl"
                 headerToolbar={false}

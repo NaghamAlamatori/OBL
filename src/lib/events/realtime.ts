@@ -4,6 +4,7 @@ export type SalonEntityChange =
   | "appointments"
   | "off_days"
   | "staff"
+  | "staff_schedules"
   | "clients"
   | "services"
   | "settings"

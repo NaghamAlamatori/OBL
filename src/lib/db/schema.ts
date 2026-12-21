@@ -209,6 +209,41 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 CREATE INDEX IF NOT EXISTS idx_users_role_active ON users (role, is_active);
+
+-- 9. Staff Working Schedules (weekly hours & recurring daily break)
+CREATE TABLE IF NOT EXISTS staff_schedules (
+  id TEXT PRIMARY KEY,
+  staff_id TEXT NOT NULL REFERENCES staff(id) ON DELETE CASCADE,
+  day_of_week INTEGER NOT NULL CHECK (day_of_week BETWEEN 0 AND 6),
+  is_working INTEGER NOT NULL DEFAULT 1 CHECK (is_working IN (0, 1)),
+  start_time TEXT NOT NULL,
+  end_time TEXT NOT NULL,
+  break_start_time TEXT,
+  break_end_time TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (staff_id, day_of_week),
+  CHECK (end_time > start_time)
+);
+
+CREATE INDEX IF NOT EXISTS idx_staff_schedules_staff
+  ON staff_schedules (staff_id, day_of_week);
+
+-- 10. Staff Date-Specific Break Times
+CREATE TABLE IF NOT EXISTS staff_breaks (
+  id TEXT PRIMARY KEY,
+  staff_id TEXT NOT NULL REFERENCES staff(id) ON DELETE CASCADE,
+  break_date TEXT NOT NULL,
+  start_time TEXT NOT NULL,
+  end_time TEXT NOT NULL,
+  notes TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  CHECK (end_time > start_time)
+);
+
+CREATE INDEX IF NOT EXISTS idx_staff_breaks_lookup
+  ON staff_breaks (staff_id, break_date, start_time, end_time);
 `;
 
 const MYSQL_SCHEMA_STATEMENTS: string[] = [
@@ -336,6 +371,35 @@ const MYSQL_SCHEMA_STATEMENTS: string[] = [
     created_at VARCHAR(32) NOT NULL,
     updated_at VARCHAR(32) NOT NULL,
     INDEX idx_users_role_active (role, is_active)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS staff_schedules (
+    id VARCHAR(36) PRIMARY KEY,
+    staff_id VARCHAR(36) NOT NULL,
+    day_of_week INT NOT NULL,
+    is_working TINYINT(1) NOT NULL DEFAULT 1,
+    start_time VARCHAR(5) NOT NULL,
+    end_time VARCHAR(5) NOT NULL,
+    break_start_time VARCHAR(5),
+    break_end_time VARCHAR(5),
+    created_at VARCHAR(32) NOT NULL,
+    updated_at VARCHAR(32) NOT NULL,
+    UNIQUE KEY uq_staff_schedule_day (staff_id, day_of_week),
+    INDEX idx_staff_schedules_staff (staff_id, day_of_week),
+    CONSTRAINT fk_staff_schedules_staff FOREIGN KEY (staff_id) REFERENCES staff(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS staff_breaks (
+    id VARCHAR(36) PRIMARY KEY,
+    staff_id VARCHAR(36) NOT NULL,
+    break_date VARCHAR(10) NOT NULL,
+    start_time VARCHAR(5) NOT NULL,
+    end_time VARCHAR(5) NOT NULL,
+    notes TEXT,
+    created_at VARCHAR(32) NOT NULL,
+    updated_at VARCHAR(32) NOT NULL,
+    INDEX idx_staff_breaks_lookup (staff_id, break_date, start_time, end_time),
+    CONSTRAINT fk_staff_breaks_staff FOREIGN KEY (staff_id) REFERENCES staff(id) ON DELETE CASCADE
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 ];
 
@@ -566,4 +630,9 @@ export async function runMigrations(db: DbClient): Promise<void> {
       ["20261221_0008_users_table", now]
     );
   }
+
+  await db.run(
+    `${insertIgnoreVerb} INTO schema_migrations (version, applied_at) VALUES (?, ?)`,
+    ["20261221_0009_staff_schedules_and_breaks", now]
+  );
 }

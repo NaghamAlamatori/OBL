@@ -113,6 +113,31 @@ export interface StaffOffDay {
   staff?: Pick<Staff, "id" | "full_name" | "calendar_color" | "is_active"> | null;
 }
 
+export interface StaffScheduleDay {
+  id: string;
+  staff_id: string;
+  day_of_week: number; // 0 (Sunday) .. 6 (Saturday)
+  is_working: boolean;
+  start_time: string;
+  end_time: string;
+  break_start_time: string | null;
+  break_end_time: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface StaffBreak {
+  id: string;
+  staff_id: string;
+  break_date: string;
+  start_time: string;
+  end_time: string;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+  staff?: Pick<Staff, "id" | "full_name" | "calendar_color" | "is_active"> | null;
+}
+
 export interface SalonSettings {
   id: number;
   lounge_name: string;

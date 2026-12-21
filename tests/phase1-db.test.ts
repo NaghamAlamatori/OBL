@@ -41,6 +41,14 @@ import {
   OffDayConflictError,
 } from "@/lib/db/repositories/offDays";
 import {
+  createStaffBreak,
+  deleteStaffBreak,
+  getDayOfWeekFromIsoDate,
+  listStaffBreaks,
+  listStaffSchedules,
+  saveStaffSchedule,
+} from "@/lib/db/repositories/staffSchedules";
+import {
   getSalonSettings,
   updateSalonSettings,
 } from "@/lib/db/repositories/settings";
@@ -370,4 +378,150 @@ test("Phase 1: staff, client duplicate protection, services, appointments, confl
   assert.equal((await getClientProfileStats(client1.id)).totalAppointments, 2);
   await archiveClient(client1.id, true);
   assert.equal((await getClientProfileStats(client1.id)).totalAppointments, 2);
+
+  // 10. Staff weekly working schedule + recurring break + date-specific breaks
+  // 2026-12-27 is Sunday (day_of_week = 0), 2026-12-28 is Monday (day_of_week = 1)
+  assert.equal(getDayOfWeekFromIsoDate("2026-12-27"), 0);
+  assert.equal(getDayOfWeekFromIsoDate("2026-12-28"), 1);
+
+  await saveStaffSchedule(staff2.id, [
+    {
+      day_of_week: 0,
+      is_working: false,
+      start_time: "09:00",
+      end_time: "18:00",
+      break_start_time: null,
+      break_end_time: null,
+    },
+    {
+      day_of_week: 1,
+      is_working: true,
+      start_time: "10:00",
+      end_time: "18:00",
+      break_start_time: "13:00",
+      break_end_time: "14:00",
+    },
+  ]);
+  assert.equal((await listStaffSchedules(staff2.id)).length, 2);
+
+  // Booking on non-working day (Sunday 2026-12-27) fails
+  await assert.rejects(
+    () =>
+      createAppointment({
+        client_id: client1.id,
+        staff_id: staff2.id,
+        appointment_date: "2026-12-27",
+        start_time: "11:00",
+        services: [
+          {
+            service_id: svc2.id,
+            service_name_snapshot: svc2.name,
+            price_snapshot: 100,
+            duration_snapshot: 30,
+          },
+        ],
+      }),
+    /لا يعمل/
+  );
+
+  // Booking outside shift hours (09:30 on Monday when shift starts at 10:00) fails
+  await assert.rejects(
+    () =>
+      createAppointment({
+        client_id: client1.id,
+        staff_id: staff2.id,
+        appointment_date: "2026-12-28",
+        start_time: "09:30",
+        services: [
+          {
+            service_id: svc2.id,
+            service_name_snapshot: svc2.name,
+            price_snapshot: 100,
+            duration_snapshot: 30,
+          },
+        ],
+      }),
+    /خارج ساعات عمل/
+  );
+
+  // Booking overlapping recurring break (12:45 - 13:15 overlaps 13:00 - 14:00) fails
+  await assert.rejects(
+    () =>
+      createAppointment({
+        client_id: client1.id,
+        staff_id: staff2.id,
+        appointment_date: "2026-12-28",
+        start_time: "12:45",
+        services: [
+          {
+            service_id: svc2.id,
+            service_name_snapshot: svc2.name,
+            price_snapshot: 100,
+            duration_snapshot: 30,
+          },
+        ],
+      }),
+    /استراحة/
+  );
+
+  // Date-specific break blocks bookings during that window and rejects conflict with existing appointment
+  const specificBreak = await createStaffBreak({
+    staff_id: staff2.id,
+    break_date: "2026-12-28",
+    start_time: "16:00",
+    end_time: "16:30",
+    notes: "استراحة قصيرة",
+  });
+  assert.equal((await listStaffBreaks({ staffId: staff2.id })).length, 1);
+
+  await assert.rejects(
+    () =>
+      createAppointment({
+        client_id: client1.id,
+        staff_id: staff2.id,
+        appointment_date: "2026-12-28",
+        start_time: "16:00",
+        services: [
+          {
+            service_id: svc2.id,
+            service_name_snapshot: svc2.name,
+            price_snapshot: 100,
+            duration_snapshot: 30,
+          },
+        ],
+      }),
+    /استراحة/
+  );
+
+  // Booking valid working slot succeeds
+  const validAppt = await createAppointment({
+    client_id: client1.id,
+    staff_id: staff2.id,
+    appointment_date: "2026-12-28",
+    start_time: "11:00",
+    services: [
+      {
+        service_id: svc2.id,
+        service_name_snapshot: svc2.name,
+        price_snapshot: 100,
+        duration_snapshot: 30,
+      },
+    ],
+  });
+  assert.equal(validAppt.end_time, "11:30");
+
+  // Adding a break overlapping an existing scheduled appointment fails
+  await assert.rejects(
+    () =>
+      createStaffBreak({
+        staff_id: staff2.id,
+        break_date: "2026-12-28",
+        start_time: "11:15",
+        end_time: "11:45",
+      }),
+    /يتعارض/
+  );
+
+  await deleteStaffBreak(specificBreak.id);
+  assert.equal((await listStaffBreaks({ staffId: staff2.id })).length, 0);
 });

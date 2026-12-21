@@ -6,7 +6,9 @@ import type {
   AppointmentWithRelations,
   SalonSettings,
   Staff,
+  StaffBreak,
   StaffOffDay,
+  StaffScheduleDay,
 } from "@/types/database";
 
 export function StaffProfilePage() {
@@ -22,6 +24,8 @@ export function StaffProfilePage() {
     };
     appointments: AppointmentWithRelations[];
     offDays: StaffOffDay[];
+    schedules: StaffScheduleDay[];
+    breaks: StaffBreak[];
     settings: SalonSettings;
     today: string;
   } | null>(null);
@@ -54,6 +58,8 @@ export function StaffProfilePage() {
           stats: staffRes.stats,
           appointments: staffRes.appointments ?? [],
           offDays: staffRes.offDays ?? [],
+          schedules: staffRes.schedules ?? [],
+          breaks: staffRes.breaks ?? [],
           settings,
           today,
         });
@@ -82,6 +88,8 @@ export function StaffProfilePage() {
       stats={state.stats}
       appointments={state.appointments}
       offDays={state.offDays}
+      initialSchedules={state.schedules}
+      initialBreaks={state.breaks}
       settings={state.settings}
       today={state.today}
     />

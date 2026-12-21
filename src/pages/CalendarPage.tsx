@@ -5,20 +5,24 @@ import type {
   AppointmentWithRelations,
   SalonSettings,
   Staff,
+  StaffBreak,
   StaffOffDay,
+  StaffScheduleDay,
 } from "@/types/database";
 
 interface CalendarResponse {
   appointments: AppointmentWithRelations[];
   offDays: StaffOffDay[];
   staff: Staff[];
+  staffSchedules?: StaffScheduleDay[];
+  staffBreaks?: StaffBreak[];
   settings: SalonSettings;
   stats: {
     todayAppointmentsCount: number;
     newClientsThisWeek: number;
     expectedTodayRevenue: number;
     staffOffTodayCount: number;
-  };
+  } | null;
   today: string;
   birthdaysToday?: Array<{
     id: string;
@@ -60,6 +64,8 @@ export function CalendarPage() {
       initialAppointments={data.appointments}
       initialOffDays={data.offDays}
       initialStaff={data.staff}
+      initialStaffSchedules={data.staffSchedules ?? []}
+      initialStaffBreaks={data.staffBreaks ?? []}
       initialSettings={data.settings}
       initialStats={data.stats}
       initialToday={data.today}

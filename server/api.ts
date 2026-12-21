@@ -75,6 +75,13 @@ import {
   updateStaff,
 } from "@/lib/db/repositories/staff";
 import {
+  createStaffBreak,
+  deleteStaffBreak,
+  listStaffBreaks,
+  listStaffSchedules,
+  saveStaffSchedule,
+} from "@/lib/db/repositories/staffSchedules";
+import {
   createUser,
   deleteUser,
   getUserById,
@@ -387,34 +394,53 @@ export async function handleApiRequest(
       });
       const offDays = await listOffDays({ staffId, fromDate: from, toDate: to });
       const staff = await listStaff();
-      const stats = await getDashboardStats(today);
+      const staffSchedules = await listStaffSchedules(staffId);
+      const staffBreaks = await listStaffBreaks({
+        staffId,
+        fromDate: from,
+        toDate: to,
+      });
 
-      const monthDay = birthdayDate.slice(5, 10);
-      const clientBirthdays = (await listClients({ includeArchived: false }))
-        .filter((c) => c.date_of_birth?.slice(5, 10) === monthDay)
-        .map((c) => ({
-          id: c.id,
-          full_name: c.full_name,
-          kind: "client" as const,
-        }));
-      const staffBirthdays = staff
-        .filter(
-          (s) => s.is_active && s.date_of_birth?.slice(5, 10) === monthDay
-        )
-        .map((s) => ({
-          id: s.id,
-          full_name: s.full_name,
-          kind: "staff" as const,
-        }));
+      const isAdmin = sessionUser.role === "admin";
+      const stats = isAdmin ? await getDashboardStats(today) : null;
+
+      let birthdaysToday: Array<{
+        id: string;
+        full_name: string;
+        kind: "client" | "staff";
+      }> = [];
+
+      if (isAdmin) {
+        const monthDay = birthdayDate.slice(5, 10);
+        const clientBirthdays = (await listClients({ includeArchived: false }))
+          .filter((c) => c.date_of_birth?.slice(5, 10) === monthDay)
+          .map((c) => ({
+            id: c.id,
+            full_name: c.full_name,
+            kind: "client" as const,
+          }));
+        const staffBirthdays = staff
+          .filter(
+            (s) => s.is_active && s.date_of_birth?.slice(5, 10) === monthDay
+          )
+          .map((s) => ({
+            id: s.id,
+            full_name: s.full_name,
+            kind: "staff" as const,
+          }));
+        birthdaysToday = [...clientBirthdays, ...staffBirthdays];
+      }
 
       sendJson(res, 200, {
         appointments,
         offDays,
         staff,
+        staffSchedules,
+        staffBreaks,
         settings,
         stats,
         today,
-        birthdaysToday: [...clientBirthdays, ...staffBirthdays],
+        birthdaysToday,
       });
       return true;
     }
@@ -644,7 +670,16 @@ export async function handleApiRequest(
         const stats = await getStaffProfileStats(id);
         const appointments = await listAppointments({ staffId: id });
         const offDays = await listOffDays({ staffId: id });
-        sendJson(res, 200, { staff, stats, appointments, offDays });
+        const schedules = await listStaffSchedules(id);
+        const breaks = await listStaffBreaks({ staffId: id });
+        sendJson(res, 200, {
+          staff,
+          stats,
+          appointments,
+          offDays,
+          schedules,
+          breaks,
+        });
         return true;
       }
       if (method === "PATCH") {
@@ -663,6 +698,53 @@ export async function handleApiRequest(
       }
       if (method === "DELETE") {
         await deleteStaff(id);
+        sendJson(res, 200, { success: true });
+        return true;
+      }
+    }
+
+    // 12b. Staff Working Schedule & Break Times
+    const staffScheduleMatch = pathname.match(/^\/api\/staff\/([^/]+)\/schedule$/);
+    if (staffScheduleMatch) {
+      const id = decodeURIComponent(staffScheduleMatch[1]);
+      if (method === "GET") {
+        sendJson(res, 200, { schedules: await listStaffSchedules(id) });
+        return true;
+      }
+      if (method === "PUT") {
+        const body = await readJsonBody(req);
+        const schedules = await saveStaffSchedule(
+          id,
+          (body.days ?? []) as Parameters<typeof saveStaffSchedule>[1]
+        );
+        sendJson(res, 200, { schedules });
+        return true;
+      }
+    }
+
+    const staffBreaksMatch = pathname.match(/^\/api\/staff\/([^/]+)\/breaks$/);
+    if (staffBreaksMatch) {
+      const id = decodeURIComponent(staffBreaksMatch[1]);
+      if (method === "GET") {
+        sendJson(res, 200, { breaks: await listStaffBreaks({ staffId: id }) });
+        return true;
+      }
+      if (method === "POST") {
+        const body = await readJsonBody(req);
+        const staffBreak = await createStaffBreak({
+          ...(body as Omit<Parameters<typeof createStaffBreak>[0], "staff_id">),
+          staff_id: id,
+        });
+        sendJson(res, 201, { staffBreak });
+        return true;
+      }
+    }
+
+    const staffBreakItemMatch = pathname.match(/^\/api\/staff-breaks\/([^/]+)$/);
+    if (staffBreakItemMatch) {
+      const breakId = decodeURIComponent(staffBreakItemMatch[1]);
+      if (method === "DELETE") {
+        await deleteStaffBreak(breakId);
         sendJson(res, 200, { success: true });
         return true;
       }

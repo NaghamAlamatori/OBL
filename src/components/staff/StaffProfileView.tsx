@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { CurrencyText } from "@/components/ui/CurrencyText";
+import { StaffScheduleEditor } from "@/components/staff/StaffScheduleEditor";
 import { broadcastSalonChange } from "@/hooks/useSalonRealtime";
 import { formatNumber, toArabicDigits } from "@/lib/utils";
 import type {
@@ -20,7 +21,9 @@ import type {
   AppointmentWithRelations,
   SalonSettings,
   Staff,
+  StaffBreak,
   StaffOffDay,
+  StaffScheduleDay,
 } from "@/types/database";
 
 const STATUS_META: Record<
@@ -44,6 +47,8 @@ interface StaffProfileViewProps {
   };
   appointments: AppointmentWithRelations[];
   offDays: StaffOffDay[];
+  initialSchedules: StaffScheduleDay[];
+  initialBreaks: StaffBreak[];
   settings: SalonSettings;
   today: string;
 }
@@ -53,6 +58,8 @@ export function StaffProfileView({
   stats,
   appointments,
   offDays,
+  initialSchedules,
+  initialBreaks,
   settings,
   today,
 }: StaffProfileViewProps) {
@@ -180,6 +187,15 @@ export function StaffProfileView({
           </CardContent>
         </Card>
       </div>
+
+      {/* Working Schedule & Break Times */}
+      <StaffScheduleEditor
+        staffId={staffMember.id}
+        initialSchedules={initialSchedules}
+        initialBreaks={initialBreaks}
+        settings={settings}
+        today={today}
+      />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         {/* Personal Info & Off Days */}

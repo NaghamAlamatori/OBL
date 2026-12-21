@@ -9,12 +9,14 @@ export function NewAppointmentPage() {
   const [searchParams] = useSearchParams();
   const dateParam = searchParams.get("date");
   const timeParam = searchParams.get("time");
+  const staffIdParam = searchParams.get("staffId");
   const modeParam = searchParams.get("mode");
 
   const initialDate =
     dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : undefined;
   const initialTime =
     timeParam && /^\d{2}:\d{2}$/.test(timeParam) ? timeParam : undefined;
+  const initialStaffId = staffIdParam?.trim() || undefined;
   const initialMode = modeParam === "offday" ? "offday" : "appointment";
 
   const [state, setState] = React.useState<{
@@ -69,6 +71,7 @@ export function NewAppointmentPage() {
         settings={state.settings}
         initialDate={initialDate}
         initialTime={initialTime}
+        initialStaffId={initialStaffId}
         initialMode={initialMode}
       />
     </div>
